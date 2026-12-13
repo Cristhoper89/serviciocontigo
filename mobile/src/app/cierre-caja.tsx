@@ -11,6 +11,7 @@ export default function CierreCajaScreen() {
   const router = useRouter();
   const [caja, setCaja] = useState<Caja | null>(null);
   const [movimientos, setMovimientos] = useState<Awaited<ReturnType<typeof loadCajaData>>['movimientos']>([]);
+  const [pagos, setPagos] = useState<Awaited<ReturnType<typeof loadCajaData>>['pagos']>([]);
   const [gastos, setGastos] = useState<Awaited<ReturnType<typeof loadCajaData>>['gastos']>([]);
   const [nextOpening, setNextOpening] = useState('');
   const [loading, setLoading] = useState(true);
@@ -25,6 +26,7 @@ export default function CierreCajaScreen() {
       const active = data.cajas.slice().sort((first, second) => second.id - first.id).find(isCajaAbierta) || null;
       setCaja(active);
       setMovimientos(data.movimientos);
+      setPagos(data.pagos);
       setGastos(data.gastos);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No fue posible cargar los datos de caja.');
@@ -35,7 +37,7 @@ export default function CierreCajaScreen() {
 
   useEffect(() => { load(); }, [load]);
 
-  const summary = useMemo(() => caja ? summarizeCaja(caja, movimientos, gastos) : null, [caja, movimientos, gastos]);
+  const summary = useMemo(() => caja ? summarizeCaja(caja, movimientos, gastos, pagos) : null, [caja, movimientos, gastos, pagos]);
   const expectedCash = summary?.balanceEstimado || 0;
   const canConfirm = !!caja || nextOpening.trim().length > 0;
 

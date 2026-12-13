@@ -8,6 +8,8 @@ from modules.cajas.cajas_schema import (
     CajasCierreAperturaResponse,
     CajasComprobanteResponse,
     CajasResponse,
+    CajaRecalculoAuditResponse,
+    CajaRecalculoRequest,
     CajasUpdate,
 )
 from modules.cajas.cajas_service import CajasService
@@ -80,6 +82,37 @@ async def close_caja(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
     service = CajasService(db)
     return await service.cerrar_caja(caja_id, usuario_id=current_user["id"])
+
+
+@router.post(
+    "/{caja_id}/recalcular",
+    response_model=CajaRecalculoAuditResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def recalculate_caja(
+    caja_id: int,
+    data: CajaRecalculoRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role_name"] != "Administrador":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo un administrador puede recalcular una caja.")
+    return await CajasService(db).recalcular_caja(caja_id, data.password.get_secret_value(), current_user)
+
+
+@router.get(
+    "/{caja_id}/recalculos",
+    response_model=list[CajaRecalculoAuditResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def read_caja_recalculos(
+    caja_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role_name"] != "Administrador":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo un administrador puede consultar este historial.")
+    return await CajasService(db).get_recalculos(caja_id)
 
 
 @router.get("/{caja_id}/comprobante", response_model=CajasComprobanteResponse, status_code=status.HTTP_200_OK)

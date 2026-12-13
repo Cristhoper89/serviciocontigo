@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional
+from pydantic import BaseModel, Field, ConfigDict, SecretStr
+from typing import Any, Optional
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import UUID
 
 class CajasBase(BaseModel):
     fecha: Optional[datetime] = Field(None, description="Fecha de la caja")
@@ -56,6 +57,20 @@ class CajasCierreApertura(BaseModel):
 class CajasCierreAperturaResponse(BaseModel):
     caja_cerrada: CajasResponse
     caja_nueva: CajasResponse
+
+
+class CajaRecalculoRequest(BaseModel):
+    password: SecretStr = Field(..., min_length=1, max_length=100)
+
+
+class CajaRecalculoAuditResponse(BaseModel):
+    id: int
+    caja_id: int
+    usuario_id: UUID
+    usuario_username: str
+    fecha: datetime
+    valores_anteriores: dict[str, Any]
+    valores_nuevos: dict[str, Any]
 
 
 class CajasComprobanteCajaResponse(BaseModel):

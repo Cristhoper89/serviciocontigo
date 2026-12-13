@@ -29,6 +29,12 @@ export type MovimientoCaja = {
   fecha_hora?: string | null;
 };
 
+export type MetodoPagoCaja = {
+  movimiento_id: number;
+  valor?: number | string | null;
+  metodo?: string | null;
+};
+
 export type GastoCaja = {
   id: number;
   id_caja?: number | null;
@@ -41,6 +47,7 @@ export type GastoCaja = {
 export type CajaData = {
   cajas: Caja[];
   movimientos: MovimientoCaja[];
+  pagos: MetodoPagoCaja[];
   gastos: GastoCaja[];
 };
 
@@ -74,15 +81,21 @@ export const formatCajaDate = (value?: string | null) => {
 };
 
 export async function loadCajaData(): Promise<CajaData> {
-  const [cajas, movimientos, gastos] = await Promise.all([
+  const [cajas, movimientos, pagos, gastos] = await Promise.all([
     apiRequest<Caja[]>('/cajas/'),
     apiRequest<MovimientoCaja[]>('/movimientos/'),
+    apiRequest<MetodoPagoCaja[]>('/metodo_pagos/'),
     apiRequest<GastoCaja[]>('/gastos/'),
   ]);
-  return { cajas, movimientos, gastos };
+  return { cajas, movimientos, pagos, gastos };
 }
 
-export function summarizeCaja(caja: Caja, movimientos: MovimientoCaja[], gastos: GastoCaja[]): CajaResumen {
+export function summarizeCaja(
+  caja: Caja,
+  movimientos: MovimientoCaja[],
+  gastos: GastoCaja[],
+  pagos: MetodoPagoCaja[] = [],
+): CajaResumen {
   const ventas = movimientos.filter((movimiento) => (
     movimiento.id_caja === caja.id && movimiento.estado !== false && amount(movimiento.total) > 0
   ));
@@ -92,11 +105,30 @@ export function summarizeCaja(caja: Caja, movimientos: MovimientoCaja[], gastos:
 
   ventas.forEach((venta) => {
     const method = (venta.metodo || '').trim().toLowerCase();
+    const total = amount(venta.total);
+    const delivery = amount(venta.domicilio);
     const ingresoVenta = Math.max(0, amount(venta.total) - amount(venta.domicilio));
-    if (method === 'efectivo') ingresos.efectivo += ingresoVenta;
-    else if (method === 'tarjeta') ingresos.tarjeta += ingresoVenta;
-    else if (method === 'transferencia') ingresos.transferencia += ingresoVenta;
-    else ingresos.otros += ingresoVenta;
+    const pagosVenta = pagos.filter((pago) => pago.movimiento_id === venta.id);
+    const totalPagos = pagosVenta.reduce((sum, pago) => sum + amount(pago.valor), 0);
+
+    if (totalPagos > 0) {
+      pagosVenta.forEach((pago) => {
+        const metodo = (pago.metodo || '').trim().toLowerCase();
+        const valor = amount(pago.valor);
+        if (metodo === 'efectivo') ingresos.efectivo += valor;
+        else if (metodo === 'tarjeta') ingresos.tarjeta += valor;
+        else if (metodo === 'transferencia') ingresos.transferencia += valor;
+        else ingresos.otros += valor;
+      });
+      ingresos.efectivo -= delivery;
+    } else if (method === 'efectivo') ingresos.efectivo += ingresoVenta;
+    else if (method === 'tarjeta') {
+      ingresos.efectivo -= delivery;
+      ingresos.tarjeta += total;
+    } else if (method === 'transferencia') {
+      ingresos.efectivo -= delivery;
+      ingresos.transferencia += total;
+    } else ingresos.otros += ingresoVenta;
   });
 
   if (ventas.length === 0) {

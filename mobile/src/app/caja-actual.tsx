@@ -10,6 +10,7 @@ export default function CajaActualScreen() {
   const router = useRouter();
   const [caja, setCaja] = useState<Caja | null>(null);
   const [movimientos, setMovimientos] = useState<MovimientoCaja[]>([]);
+  const [pagos, setPagos] = useState<Awaited<ReturnType<typeof loadCajaData>>['pagos']>([]);
   const [gastos, setGastos] = useState<GastoCaja[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -21,6 +22,7 @@ export default function CajaActualScreen() {
       const data = await loadCajaData();
       setCaja(data.cajas.slice().sort((first, second) => second.id - first.id).find(isCajaAbierta) || null);
       setMovimientos(data.movimientos);
+      setPagos(data.pagos);
       setGastos(data.gastos);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No fue posible cargar la caja actual.');
@@ -31,7 +33,7 @@ export default function CajaActualScreen() {
 
   useEffect(() => { load(); }, [load]);
 
-  const summary = caja ? summarizeCaja(caja, movimientos, gastos) : null;
+  const summary = caja ? summarizeCaja(caja, movimientos, gastos, pagos) : null;
   const methodRows = [
     { label: 'Efectivo', value: summary?.ingresos.efectivo || 0, icon: Banknote },
     { label: 'Tarjeta', value: summary?.ingresos.tarjeta || 0, icon: ArrowUpRight },

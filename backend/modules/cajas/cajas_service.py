@@ -1,3 +1,5 @@
+import json
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -6,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.cajas.cajas_schema import CajasCreate, CajasCierreApertura, CajasUpdate
 
 from core.logger import logger
+from core.security import verify_password
 
 class CajasService:
     def __init__(self, db: AsyncSession) -> None:
@@ -82,7 +85,6 @@ class CajasService:
                     SELECT
                         movimiento_id,
                         COUNT(*) AS cantidad_pagos,
-                        SUM(valor) AS total_pagos,
                         SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN valor ELSE 0 END) AS efectivo,
                         SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN valor ELSE 0 END) AS tarjeta,
                         SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN valor ELSE 0 END) AS transferencia
@@ -97,7 +99,6 @@ class CajasService:
                         m.metodo,
                         GREATEST(COALESCE(m.total, 0) - COALESCE(m.domicilio, 0), 0) AS ingreso,
                         COALESCE(p.cantidad_pagos, 0) AS cantidad_pagos,
-                        COALESCE(p.total_pagos, 0) AS total_pagos,
                         COALESCE(p.efectivo, 0) AS pago_efectivo,
                         COALESCE(p.tarjeta, 0) AS pago_tarjeta,
                         COALESCE(p.transferencia, 0) AS pago_transferencia
@@ -113,18 +114,19 @@ class CajasService:
                     COALESCE(SUM(domicilio), 0) AS domicilios,
                     COUNT(*) AS ventas_count,
                     COALESCE(SUM(CASE
-                        WHEN cantidad_pagos > 0 THEN pago_efectivo * ingreso / NULLIF(total_pagos, 0)
+                        WHEN cantidad_pagos > 0 THEN pago_efectivo - COALESCE(domicilio, 0)
                         WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
+                        WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia') THEN -COALESCE(domicilio, 0)
                         ELSE 0
                     END), 0) AS venta_efectivo,
                     COALESCE(SUM(CASE
-                        WHEN cantidad_pagos > 0 THEN pago_tarjeta * ingreso / NULLIF(total_pagos, 0)
-                        WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN ingreso
+                        WHEN cantidad_pagos > 0 THEN pago_tarjeta
+                        WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN total
                         ELSE 0
                     END), 0) AS venta_tarjeta,
                     COALESCE(SUM(CASE
-                        WHEN cantidad_pagos > 0 THEN pago_transferencia * ingreso / NULLIF(total_pagos, 0)
-                        WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN ingreso
+                        WHEN cantidad_pagos > 0 THEN pago_transferencia
+                        WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN total
                         ELSE 0
                     END), 0) AS venta_transferencia
                 FROM ventas;
@@ -204,6 +206,243 @@ class CajasService:
             "usuario_cierre": closing_user,
         }
 
+    async def recalcular_caja(
+        self,
+        caja_id: int,
+        password: str,
+        current_user: dict,
+    ) -> dict:
+        if current_user["role_name"] != "Administrador":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo un administrador puede recalcular una caja.",
+            )
+
+        try:
+            user_result = await self.db.execute(
+                text("""
+                    SELECT hashed_password
+                    FROM users
+                    WHERE id = :usuario_id AND is_active IS TRUE;
+                """),
+                {"usuario_id": current_user["id"]},
+            )
+            user = user_result.mappings().first()
+            if user is None or not verify_password(password, user["hashed_password"]):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="La contraseña no es correcta.",
+                )
+
+            caja_result = await self.db.execute(
+                text("""
+                    SELECT
+                        id, estado, balance_inicial,
+                        ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
+                        egresos_efectivo, egresos_tarjeta, egresos_transferencia,
+                        total_propinas, balance_final, efectivo_contado,
+                        diferencia_caja, notas_cierre, fecha_apertura, fecha_cierre
+                    FROM caja
+                    WHERE id = :id
+                    FOR UPDATE;
+                """),
+                {"id": caja_id},
+            )
+            caja = caja_result.mappings().first()
+            if caja is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="La caja solicitada no existe.",
+                )
+            if str(caja["estado"]).strip().lower() != "cerrada":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Solo se pueden recalcular cajas cerradas.",
+                )
+
+            await self.validar_sin_pedidos_abiertos(caja_id)
+
+            sales_result = await self.db.execute(
+                text("""
+                    WITH pagos_por_movimiento AS (
+                        SELECT
+                            movimiento_id,
+                            COUNT(*) AS cantidad_pagos,
+                            SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN valor ELSE 0 END) AS efectivo,
+                            SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN valor ELSE 0 END) AS tarjeta,
+                            SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN valor ELSE 0 END) AS transferencia
+                        FROM metodos_pagos
+                        GROUP BY movimiento_id
+                    ),
+                    ventas AS (
+                        SELECT
+                            m.total,
+                            m.propina,
+                            m.domicilio,
+                            m.metodo,
+                            GREATEST(COALESCE(m.total, 0) - COALESCE(m.domicilio, 0), 0) AS ingreso,
+                            COALESCE(p.cantidad_pagos, 0) AS cantidad_pagos,
+                            COALESCE(p.efectivo, 0) AS pago_efectivo,
+                            COALESCE(p.tarjeta, 0) AS pago_tarjeta,
+                            COALESCE(p.transferencia, 0) AS pago_transferencia
+                        FROM movimiento m
+                        LEFT JOIN pagos_por_movimiento p ON p.movimiento_id = m.id
+                        WHERE m.id_caja = :id_caja
+                          AND m.estado IS DISTINCT FROM FALSE
+                          AND COALESCE(m.total, 0) > 0
+                    )
+                    SELECT
+                        COALESCE(SUM(ingreso), 0) AS total_ingresos,
+                        COALESCE(SUM(propina), 0) AS total_propinas,
+                        COUNT(*) AS ventas_count,
+                        COALESCE(SUM(CASE
+                            WHEN cantidad_pagos > 0 THEN pago_efectivo - COALESCE(domicilio, 0)
+                            WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
+                            WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia') THEN -COALESCE(domicilio, 0)
+                            ELSE 0
+                        END), 0) AS ingresos_efectivo,
+                        COALESCE(SUM(CASE
+                            WHEN cantidad_pagos > 0 THEN pago_tarjeta
+                            WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN total
+                            ELSE 0
+                        END), 0) AS ingresos_tarjeta,
+                        COALESCE(SUM(CASE
+                            WHEN cantidad_pagos > 0 THEN pago_transferencia
+                            WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN total
+                            ELSE 0
+                        END), 0) AS ingresos_transferencia
+                    FROM ventas;
+                """),
+                {"id_caja": caja_id},
+            )
+            sales = sales_result.mappings().one()
+            if sales["ventas_count"] == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="No hay ventas registradas para recalcular esta caja.",
+                )
+
+            expenses_result = await self.db.execute(
+                text("SELECT COALESCE(SUM(valor), 0) FROM gasto WHERE id_caja = :id_caja;"),
+                {"id_caja": caja_id},
+            )
+            recorded_expenses = Decimal(str(expenses_result.scalar_one() or 0))
+            classified_expenses = sum(
+                (
+                    Decimal(str(caja["egresos_efectivo"] or 0)),
+                    Decimal(str(caja["egresos_tarjeta"] or 0)),
+                    Decimal(str(caja["egresos_transferencia"] or 0)),
+                ),
+                Decimal("0"),
+            )
+            total_expenses = max(recorded_expenses, classified_expenses)
+            total_income = Decimal(str(sales["total_ingresos"] or 0))
+            tips = Decimal(str(sales["total_propinas"] or 0))
+            expected_balance = (
+                Decimal(str(caja["balance_inicial"] or 0))
+                + total_income
+                - total_expenses
+                - tips
+            )
+            difference = (
+                Decimal(str(caja["efectivo_contado"])) - expected_balance
+                if caja["efectivo_contado"] is not None
+                else None
+            )
+
+            before = dict(caja)
+            updated_result = await self.db.execute(
+                text("""
+                    UPDATE caja
+                    SET ingresos_efectivo = :ingresos_efectivo,
+                        ingresos_tarjeta = :ingresos_tarjeta,
+                        ingresos_transferencia = :ingresos_transferencia,
+                        total_propinas = :total_propinas,
+                        balance_final = :balance_final,
+                        diferencia_caja = :diferencia_caja
+                    WHERE id = :id
+                    RETURNING
+                        id, estado, balance_inicial,
+                        ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
+                        egresos_efectivo, egresos_tarjeta, egresos_transferencia,
+                        total_propinas, balance_final, efectivo_contado,
+                        diferencia_caja, notas_cierre, fecha_apertura, fecha_cierre;
+                """),
+                {
+                    "id": caja_id,
+                    "ingresos_efectivo": sales["ingresos_efectivo"],
+                    "ingresos_tarjeta": sales["ingresos_tarjeta"],
+                    "ingresos_transferencia": sales["ingresos_transferencia"],
+                    "total_propinas": tips,
+                    "balance_final": expected_balance,
+                    "diferencia_caja": difference,
+                },
+            )
+            after = dict(updated_result.mappings().one())
+
+            audit_result = await self.db.execute(
+                text("""
+                    INSERT INTO caja_recalculo_auditoria (
+                        caja_id, usuario_id, usuario_username,
+                        valores_anteriores, valores_nuevos
+                    )
+                    VALUES (
+                        :caja_id, :usuario_id, :usuario_username,
+                        CAST(:valores_anteriores AS JSONB),
+                        CAST(:valores_nuevos AS JSONB)
+                    )
+                    RETURNING id, caja_id, usuario_id, usuario_username, fecha;
+                """),
+                {
+                    "caja_id": caja_id,
+                    "usuario_id": current_user["id"],
+                    "usuario_username": current_user["username"],
+                    "valores_anteriores": json.dumps(before, default=str),
+                    "valores_nuevos": json.dumps(after, default=str),
+                },
+            )
+            audit = dict(audit_result.mappings().one())
+            await self.db.commit()
+            return {
+                **audit,
+                "valores_anteriores": json.loads(json.dumps(before, default=str)),
+                "valores_nuevos": json.loads(json.dumps(after, default=str)),
+            }
+        except HTTPException:
+            await self.db.rollback()
+            raise
+        except Exception as error:
+            await self.db.rollback()
+            logger.error(f"Error al recalcular la caja {caja_id}: {error}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No fue posible recalcular la caja.",
+            ) from error
+
+    async def get_recalculos(self, caja_id: int) -> list[dict]:
+        exists = await self.db.execute(
+            text("SELECT 1 FROM caja WHERE id = :id;"),
+            {"id": caja_id},
+        )
+        if exists.first() is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="La caja solicitada no existe.",
+            )
+
+        result = await self.db.execute(
+            text("""
+                SELECT
+                    id, caja_id, usuario_id, usuario_username, fecha,
+                    valores_anteriores, valores_nuevos
+                FROM caja_recalculo_auditoria
+                WHERE caja_id = :caja_id
+                ORDER BY fecha DESC, id DESC;
+            """),
+            {"caja_id": caja_id},
+        )
+        return [dict(row) for row in result.mappings().all()]
+
     async def create_caja(self, caja_data: CajasCreate) -> dict:
         logger.info(f"SQL Nativo: Insertando caja {caja_data.fecha}")
 
@@ -248,9 +487,20 @@ class CajasService:
         logger.info(f"Usuario '{current_user['username']}' intenta modificar la caja ID: {target_caja_id}")
 
         # Verificar que el usuario objetivo realmente exista en PostgreSQL
-        check = await self.db.execute(text("SELECT id FROM caja WHERE id = :id;"), {"id": target_caja_id})
-        if not check.first():
+        check = await self.db.execute(
+            text("SELECT id, estado FROM caja WHERE id = :id FOR UPDATE;"),
+            {"id": target_caja_id},
+        )
+        caja = check.mappings().first()
+        if caja is None:
+            await self.db.rollback()
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="La caja a modificar no existe.")
+        if str(caja["estado"]).strip().lower() == "cerrada":
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Una caja cerrada no se puede modificar directamente. Usa el recálculo auditado.",
+            )
 
         # Construcción dinámica de la sentencia UPDATE con SQL Puro
         update_fields = []
@@ -326,11 +576,21 @@ class CajasService:
 
         try:
             check = await self.db.execute(
-                text("SELECT id FROM caja WHERE id = :id FOR UPDATE;"),
+                text("SELECT id, estado FROM caja WHERE id = :id FOR UPDATE;"),
                 {"id": target_caja_id},
             )
-            if not check.first():
+            caja = check.mappings().first()
+            if caja is None:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="La caja a desactivar no existe.")
+
+            if (
+                str(caja["estado"]).strip().lower() == "cerrada"
+                and str(estado).strip().lower() == "abierta"
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Una caja cerrada no se puede reabrir. Usa el recálculo auditado.",
+                )
 
             if str(estado).strip().lower() == "cerrada":
                 await self.validar_sin_pedidos_abiertos(target_caja_id)
@@ -396,7 +656,6 @@ class CajasService:
                     SELECT
                         movimiento_id,
                         COUNT(*) AS cantidad_pagos,
-                        SUM(valor) AS total_pagos,
                         SUM(CASE WHEN metodo = 'Efectivo' THEN valor ELSE 0 END) AS efectivo,
                         SUM(CASE WHEN metodo = 'Tarjeta' THEN valor ELSE 0 END) AS tarjeta,
                         SUM(CASE WHEN metodo = 'Transferencia' THEN valor ELSE 0 END) AS transferencia
@@ -410,7 +669,6 @@ class CajasService:
                         m.metodo,
                         GREATEST(COALESCE(m.total, 0) - COALESCE(m.domicilio, 0), 0) AS ingreso,
                         COALESCE(p.cantidad_pagos, 0) AS cantidad_pagos,
-                        COALESCE(p.total_pagos, 0) AS total_pagos,
                         COALESCE(p.efectivo, 0) AS pago_efectivo,
                         COALESCE(p.tarjeta, 0) AS pago_tarjeta,
                         COALESCE(p.transferencia, 0) AS pago_transferencia
@@ -425,19 +683,19 @@ class CajasService:
                     COALESCE(SUM(propina), 0) AS total_propinas,
                     COUNT(*) AS ventas_count,
                     COALESCE(SUM(CASE
-                        -- The details include domicilio; distribute caja income proportionally as before.
-                        WHEN cantidad_pagos > 0 THEN pago_efectivo * ingreso / NULLIF(total_pagos, 0)
+                        WHEN cantidad_pagos > 0 THEN pago_efectivo - COALESCE(domicilio, 0)
                         WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
+                        WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia') THEN -COALESCE(domicilio, 0)
                         ELSE 0
                     END), 0) AS ingresos_efectivo,
                     COALESCE(SUM(CASE
-                        WHEN cantidad_pagos > 0 THEN pago_tarjeta * ingreso / NULLIF(total_pagos, 0)
-                        WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN ingreso
+                        WHEN cantidad_pagos > 0 THEN pago_tarjeta
+                        WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN total
                         ELSE 0
                     END), 0) AS ingresos_tarjeta,
                     COALESCE(SUM(CASE
-                        WHEN cantidad_pagos > 0 THEN pago_transferencia * ingreso / NULLIF(total_pagos, 0)
-                        WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN ingreso
+                        WHEN cantidad_pagos > 0 THEN pago_transferencia
+                        WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN total
                         ELSE 0
                     END), 0) AS ingresos_transferencia
                 FROM ventas;

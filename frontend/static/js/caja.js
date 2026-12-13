@@ -78,22 +78,30 @@ function summarizeCaja(caja) {
 
 	sales.forEach(sale => {
 		const method = String(sale.metodo || "").trim().toLowerCase();
-		const saleIncome = Math.max(0, numberValue(sale.total) - numberValue(sale.domicilio));
+		const saleTotal = numberValue(sale.total);
+		const delivery = numberValue(sale.domicilio);
+		const saleIncome = Math.max(0, saleTotal - delivery);
 		const salePayments = pagos.filter(payment => Number(payment.movimiento_id) === Number(sale.id));
 		const paymentTotal = salePayments.reduce((total, payment) => total + numberValue(payment.valor), 0);
 
 		if (paymentTotal > 0) {
 			salePayments.forEach(payment => {
-				const paymentIncome = numberValue(payment.valor) * saleIncome / paymentTotal;
+				const paymentIncome = numberValue(payment.valor);
 				const paymentMethod = String(payment.metodo || "").trim().toLowerCase();
 				if (paymentMethod === "efectivo") income.efectivo += paymentIncome;
 				else if (paymentMethod === "tarjeta") income.tarjeta += paymentIncome;
 				else if (paymentMethod === "transferencia") income.transferencia += paymentIncome;
 				else income.otros += paymentIncome;
 			});
+			income.efectivo -= delivery;
 		} else if (method === "efectivo") income.efectivo += saleIncome;
-		else if (method === "tarjeta") income.tarjeta += saleIncome;
-		else if (method === "transferencia") income.transferencia += saleIncome;
+		else if (method === "tarjeta") {
+			income.efectivo -= delivery;
+			income.tarjeta += saleTotal;
+		} else if (method === "transferencia") {
+			income.efectivo -= delivery;
+			income.transferencia += saleTotal;
+		}
 		else income.otros += saleIncome;
 	});
 

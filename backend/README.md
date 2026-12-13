@@ -42,6 +42,11 @@ These steps are for a new, empty PostgreSQL database. Do not run
    The application startup applies compatibility changes but does not create
    the base schema.
 
+The backend creates the append-only caja recalculation audit table at startup.
+Only administrators can recalculate a closed caja, and each recalculation
+requires the administrator's current password. The audit stores the caja
+values before and after the operation.
+
 ### Configure the login logo
 
 Sign in as an administrator, open **Configuración**, choose a PNG, JPG, or

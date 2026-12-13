@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="./static/css/base/variables.css">
     <link rel="stylesheet" href="./static/css/base/global.css">
     <link rel="stylesheet" href="./static/css/modules/dashboard.css?v=7">
-    <link rel="stylesheet" href="./static/css/modules/caja.css?v=6">
+    <link rel="stylesheet" href="./static/css/modules/caja.css?v=7">
     <link rel="stylesheet" href="./static/css/base/pagination.css?v=1">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -64,21 +64,48 @@
                                 <th>Final</th>
                                 <th>Estado</th>
                                 <th>Comprobante</th>
+                                <th id="cajaAuditHeading" hidden>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="historyTable">
-                            <tr><td colspan="9" class="loading">Cargando historial...</td></tr>
+                            <tr><td colspan="10" class="loading">Cargando historial...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </section>
         </main>
     </div>
+    <div class="modal-overlay" id="recalculateCajaModal" hidden>
+        <section class="confirm-modal caja-modal" role="dialog" aria-modal="true" aria-labelledby="recalculateCajaTitle">
+            <span class="confirm-icon"><i data-lucide="rotate-cw"></i></span>
+            <h2 id="recalculateCajaTitle">Recalcular caja</h2>
+            <p id="recalculateCajaDescription"></p>
+            <label class="caja-form-field" for="recalculateCajaPassword">
+                Contraseña de administrador
+                <span><i data-lucide="lock-keyhole"></i><input id="recalculateCajaPassword" type="password" autocomplete="current-password" required></span>
+            </label>
+            <p class="caja-modal-error" id="recalculateCajaError" role="alert" hidden></p>
+            <div class="confirm-actions">
+                <button class="btn-secondary" id="cancelRecalculateCaja" type="button">Cancelar</button>
+                <button class="btn-primary" id="confirmRecalculateCaja" type="button">Recalcular</button>
+            </div>
+        </section>
+    </div>
+    <div class="modal-overlay" id="cajaAuditModal" hidden>
+        <section class="confirm-modal caja-detail-modal" role="dialog" aria-modal="true" aria-labelledby="cajaAuditTitle">
+            <button class="caja-detail-close" id="closeCajaAudit" type="button" aria-label="Cerrar historial">
+                <i data-lucide="x"></i>
+            </button>
+            <span class="eyebrow">Registro de cambios</span>
+            <h2 id="cajaAuditTitle">Historial de recálculos</h2>
+            <div class="caja-audit-list" id="cajaAuditEntries"></div>
+        </section>
+    </div>
     <script>lucide.createIcons();</script>
     <script src="./static/js/api-config.js?v=1"></script>
     <script src="./static/js/permissions.js?v=4"></script>
     <script src="./static/js/menu.js?v=17"></script>
     <script src="./static/js/pagination.js?v=1"></script>
-    <script src="./static/js/historial-cajas.js?v=4"></script>
+    <script src="./static/js/historial-cajas.js?v=5"></script>
 </body>
 </html>
