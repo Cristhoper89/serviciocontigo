@@ -666,6 +666,7 @@ class CajasService:
                     SELECT
                         m.total,
                         m.propina,
+                        m.domicilio,
                         m.metodo,
                         GREATEST(COALESCE(m.total, 0) - COALESCE(m.domicilio, 0), 0) AS ingreso,
                         COALESCE(p.cantidad_pagos, 0) AS cantidad_pagos,

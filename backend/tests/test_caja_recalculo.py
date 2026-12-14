@@ -111,7 +111,62 @@ class FakeSession:
         self.rolled_back = True
 
 
+class FakeCloseSession:
+    def __init__(self):
+        self.caja = {
+            "id": 8,
+            "estado": "abierta",
+            "balance_inicial": Decimal("500"),
+            "ingresos_efectivo": Decimal("0"),
+            "ingresos_tarjeta": Decimal("0"),
+            "ingresos_transferencia": Decimal("0"),
+            "egresos_efectivo": Decimal("0"),
+            "egresos_tarjeta": Decimal("0"),
+            "egresos_transferencia": Decimal("0"),
+            "total_propinas": Decimal("0"),
+        }
+        self.income_query = None
+        self.committed = False
+
+    async def execute(self, statement, params=None):
+        query = str(statement)
+        if "SELECT id, estado, balance_inicial" in query:
+            return FakeResult(row=self.caja)
+        if "SELECT mesa_id, nombre" in query:
+            return FakeResult(rows=[])
+        if "WITH pagos_por_movimiento" in query and "AS total_ingresos" in query:
+            self.income_query = query
+            return FakeResult(row={
+                "total_ingresos": Decimal("90"),
+                "total_propinas": Decimal("0"),
+                "ventas_count": 1,
+                "ingresos_efectivo": Decimal("-10"),
+                "ingresos_tarjeta": Decimal("0"),
+                "ingresos_transferencia": Decimal("100"),
+            })
+        if "SELECT COALESCE(SUM(valor), 0) FROM gasto" in query:
+            return FakeResult(scalar=Decimal("0"))
+        if "UPDATE caja" in query:
+            return FakeResult(row={**self.caja, **params, "estado": "cerrada"})
+        raise AssertionError(f"Consulta no esperada en prueba: {query}")
+
+    async def commit(self):
+        self.committed = True
+
+    async def rollback(self):
+        pass
+
+
 class RecalcularCajaTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cerrar_caja_incluye_domicilio_en_la_consulta_de_ventas(self):
+        db = FakeCloseSession()
+        service = CajasService(db)
+
+        await service.cerrar_caja(8, usuario_id=uuid4())
+
+        self.assertIn("m.domicilio", db.income_query)
+        self.assertTrue(db.committed)
+
     async def test_recalcula_transferencia_y_audita_antes_y_despues(self):
         db = FakeSession()
         service = CajasService(db)
