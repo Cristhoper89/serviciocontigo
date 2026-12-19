@@ -1255,8 +1255,8 @@ async function registrarProducto(producto, cantidad, configuracion = null, linea
             return;
         }
 
-        const gruposConfigurados = (configuracion?.grupos || [])
-            .some(grupo => (grupo.opciones || []).length > 0);
+        const gruposConfigurados = !!producto.tiene_grupos_opciones
+            || (configuracion?.grupos || []).some(grupo => (grupo.opciones || []).length > 0);
         if (gruposConfigurados && !lineaObjetivoId) {
             const lineasDescuento = todasExistentes.filter(linea => (
                 Math.round((Number(linea.descuento) || 0) * 100) === Math.round(descuentoPorUnidad * 100)
@@ -1360,20 +1360,6 @@ async function agregarProducto(producto) {
     const cantidadActual = producto.preparacion
         ? lineasProducto.reduce((suma, linea) => suma + (Number(linea.cantidad) || 0), 0)
         : lineasMismoDescuento.reduce((suma, linea) => suma + (Number(linea.cantidad) || 0), 0);
-    try {
-        const grupos = await api(`/productos/${producto.id}/grupos-opciones/`);
-        const relaciones = productoIngredientes.filter(relacion => relacion.id_producto === producto.id);
-        const tieneIngredientesConfigurables = !!producto.preparacion && relaciones.length > 0;
-        const tieneOpcionesConfigurables = (Array.isArray(grupos) ? grupos : [])
-            .some(grupo => Array.isArray(grupo.opciones) && grupo.opciones.length > 0);
-        if (tieneIngredientesConfigurables || tieneOpcionesConfigurables) {
-            await abrirConfigProducto(producto, cantidadActual + 1, null, grupos, descuentoPorUnidad);
-            return;
-        }
-    } catch (error) {
-        manejarError(error, "No se pudo cargar la configuración del producto.");
-        return;
-    }
     await registrarProducto(producto, cantidadActual + 1, null, null, descuentoPorUnidad);
     descuentoProducto.value = "";
     refrescarResumen();
