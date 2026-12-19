@@ -23,6 +23,18 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 .receipt-total span{font-weight:700}
 .receipt-total strong{font-size:14px}
 .receipt-extra{display:grid;gap:8px;padding:13px 0;border-bottom:1px dashed #81796f}
+.receipt-calculation{padding:13px 0;border-bottom:1px dashed #81796f}
+.receipt-calculation h3,.receipt-notes h3{margin:0 0 10px;text-align:center;font-size:12px}
+.receipt-calculation-group{padding:9px 0;border-top:1px dotted #b6aea4}
+.receipt-calculation-group:first-of-type{border-top:0}
+.receipt-calculation-group h4{margin:0 0 7px;font-size:11px}
+.receipt-calculation-group p{margin:5px 0;font-size:10px}
+.receipt-formula{padding:7px;background:#f5f2ed;overflow-wrap:anywhere}
+.receipt-note{margin-top:7px;padding:7px;border-left:3px solid #81796f;background:#f5f2ed;font-size:10px}
+.receipt-note-ok{border-left-color:#3d7a50;background:#edf6ef}
+.receipt-note-warning{border-left-color:#a56c27;background:#fbf3e8}
+.receipt-notes{padding:13px 0;border-bottom:1px dashed #81796f}
+.receipt-notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:520px){.receipt-page{padding:12px}.receipt{padding:22px 18px}.receipt-actions a,.receipt-actions button{padding:9px 10px;font-size:11px}}
 @media print{
 	@page{margin:4mm}
@@ -37,6 +49,11 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 	.receipt-line span{font-size:10px}
 	.receipt-line strong{font-size:10px}
 	.receipt-total strong{font-size:12px}
+	.receipt-calculation h3,.receipt-notes h3{font-size:10px}
+	.receipt-calculation-group h4{font-size:9px}
+	.receipt-calculation-group p,.receipt-note{font-size:9px}
+	.receipt-calculation-group{padding:7px 0}
+	.receipt-formula,.receipt-note{break-inside:avoid}
 }
 
 .receipt.receipt-print-measure{

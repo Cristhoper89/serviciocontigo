@@ -11,6 +11,11 @@ function receiptMoney(value) {
 	}).format(amount);
 }
 
+function receiptNumber(value) {
+	const amount = Number(value ?? 0);
+	return Number.isFinite(amount) ? amount : 0;
+}
+
 function receiptHeaders() {
 	return {
 		"Content-Type": "application/json",
@@ -68,6 +73,24 @@ function companyDetail(value) {
 function renderReceipt(report, companies) {
 	const company = Array.isArray(companies) ? companies[0] : null;
 	const box = report.caja;
+	const opening = receiptNumber(box.balance_inicial);
+	const cashSales = receiptNumber(report.venta_efectivo);
+	const cardSales = receiptNumber(report.venta_tarjeta);
+	const transferSales = receiptNumber(report.venta_transferencia);
+	const netSales = receiptNumber(report.ventas);
+	const domicilios = receiptNumber(report.domicilios);
+	const tips = receiptNumber(report.propinas);
+	const discounts = receiptNumber(report.descuentos);
+	const expenses = receiptNumber(report.gastos);
+	const cashExpenses = receiptNumber(box.egresos_efectivo);
+	const cardExpenses = receiptNumber(box.egresos_tarjeta);
+	const transferExpenses = receiptNumber(box.egresos_transferencia);
+	const classifiedExpenses = cashExpenses + cardExpenses + transferExpenses;
+	const countedCash = receiptNumber(box.efectivo_contado);
+	const reportedDifference = box.diferencia_caja == null ? null : receiptNumber(box.diferencia_caja);
+	const calculatedDifference = box.efectivo_contado == null
+		? null
+		: countedCash - receiptNumber(report.balance_final);
 	const openedAt = receiptDate(box.fecha_apertura || box.fecha);
 	const closedAt = receiptDate(box.fecha_cierre);
 	const printedAt = new Intl.DateTimeFormat("es-CO", {
@@ -98,19 +121,63 @@ function renderReceipt(report, companies) {
 	document.getElementById("receiptClosedAt").textContent = closedAt ? closedAt.text : "No registrado";
 	document.getElementById("receiptPrintedAt").textContent = printedAt;
 	document.getElementById("receiptOperator").textContent = operatorName || "No registrado";
-	document.getElementById("receiptOpening").textContent = receiptMoney(box.balance_inicial);
-	document.getElementById("receiptCashSales").textContent = receiptMoney(report.venta_efectivo);
-	document.getElementById("receiptCardSales").textContent = receiptMoney(report.venta_tarjeta);
-	document.getElementById("receiptTransferSales").textContent = receiptMoney(report.venta_transferencia);
-	document.getElementById("receiptSales").textContent = receiptMoney(report.ventas);
-	document.getElementById("receiptTips").textContent = receiptMoney(report.propinas);
-	document.getElementById("receiptOtherTips").textContent = receiptMoney(0);
+	document.getElementById("receiptOpening").textContent = receiptMoney(opening);
+	document.getElementById("receiptCashSales").textContent = receiptMoney(cashSales);
+	document.getElementById("receiptCardSales").textContent = receiptMoney(cardSales);
+	document.getElementById("receiptTransferSales").textContent = receiptMoney(transferSales);
+	document.getElementById("receiptSales").textContent = receiptMoney(netSales);
+	document.getElementById("receiptTips").textContent = receiptMoney(tips);
 	document.getElementById("receiptDomicilios").textContent = report.domicilios === null
 		? "No registrado"
-		: receiptMoney(report.domicilios);
-	document.getElementById("receiptDiscounts").textContent = receiptMoney(report.descuentos);
-	document.getElementById("receiptExpenses").textContent = receiptMoney(report.gastos);
+		: receiptMoney(domicilios);
+	document.getElementById("receiptDiscounts").textContent = receiptMoney(discounts);
+	document.getElementById("receiptExpenses").textContent = receiptMoney(expenses);
 	document.getElementById("receiptBalance").textContent = receiptMoney(report.balance_final);
+
+	document.getElementById("receiptCalcCashSales").textContent = receiptMoney(cashSales);
+	document.getElementById("receiptCalcCardSales").textContent = receiptMoney(cardSales);
+	document.getElementById("receiptCalcTransferSales").textContent = receiptMoney(transferSales);
+	document.getElementById("receiptSalesSumFormula").textContent =
+		`${receiptMoney(cashSales)} + ${receiptMoney(cardSales)} + ${receiptMoney(transferSales)} = ${receiptMoney(cashSales + cardSales + transferSales)}`;
+	document.getElementById("receiptCalcDomicilios").textContent =
+		report.domicilios === null ? "No registrado" : receiptMoney(domicilios);
+	document.getElementById("receiptCalcDiscounts").textContent =
+		report.descuentos === null ? "No registrado" : receiptMoney(discounts);
+	document.getElementById("receiptCashExpenses").textContent = receiptMoney(cashExpenses);
+	document.getElementById("receiptCardExpenses").textContent = receiptMoney(cardExpenses);
+	document.getElementById("receiptTransferExpenses").textContent = receiptMoney(transferExpenses);
+	document.getElementById("receiptExpensesFormula").textContent =
+		`${receiptMoney(expenses)} (el mayor entre gastos registrados y gastos clasificados por método: ${receiptMoney(classifiedExpenses)})`;
+	document.getElementById("receiptBalanceFormula").textContent =
+		`Balance inicial ${receiptMoney(opening)} + ventas netas ${receiptMoney(netSales)} - gastos ${receiptMoney(expenses)} - propinas ${receiptMoney(tips)} = ${receiptMoney(report.balance_final)}`;
+	document.getElementById("receiptCalcNetSales").textContent = receiptMoney(netSales);
+	document.getElementById("receiptCalcExpenses").textContent = receiptMoney(expenses);
+	document.getElementById("receiptCalcTips").textContent = receiptMoney(tips);
+	document.getElementById("receiptCalcBalance").textContent = receiptMoney(report.balance_final);
+	document.getElementById("receiptCashCounted").textContent =
+		box.efectivo_contado == null ? "No registrado" : receiptMoney(countedCash);
+	document.getElementById("receiptCashDifference").textContent =
+		reportedDifference == null
+			? (calculatedDifference == null ? "No registrado" : receiptMoney(calculatedDifference))
+			: receiptMoney(reportedDifference);
+
+	const differenceStatus = reportedDifference ?? calculatedDifference;
+	const differenceElement = document.getElementById("receiptDifferenceStatus");
+	if (differenceStatus == null) {
+		differenceElement.textContent = "No se registró el conteo físico ni una diferencia.";
+		differenceElement.className = "receipt-note";
+	} else if (differenceStatus === 0) {
+		differenceElement.textContent = "Cuadrado: el efectivo contado coincide con el balance esperado.";
+		differenceElement.className = "receipt-note receipt-note-ok";
+	} else if (differenceStatus > 0) {
+		differenceElement.textContent = "Sobrante: el efectivo contado es mayor que el balance esperado.";
+		differenceElement.className = "receipt-note";
+	} else {
+		differenceElement.textContent = "Faltante: el efectivo contado es menor que el balance esperado.";
+		differenceElement.className = "receipt-note receipt-note-warning";
+	}
+	document.getElementById("receiptNotes").textContent =
+		String(box.notas_cierre || "").trim() || "Sin notas registradas.";
 	document.getElementById("receiptFirstInvoice").textContent = report.factura_inicial ?? "No registrado";
 	document.getElementById("receiptLastInvoice").textContent = report.factura_final ?? "No registrado";
 

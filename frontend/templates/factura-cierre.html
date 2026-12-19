@@ -6,7 +6,7 @@
     <title>Comprobante de cierre de caja | Cabaña</title>
     <link rel="stylesheet" href="./static/css/base/variables.css">
     <link rel="stylesheet" href="./static/css/base/global.css">
-    <link rel="stylesheet" href="./static/css/modules/factura-cierre.css?v=3">
+    <link rel="stylesheet" href="./static/css/modules/factura-cierre.css?v=4">
 </head>
 <body>
     <main class="receipt-page">
@@ -34,16 +34,63 @@
 
             <section class="receipt-lines" aria-label="Resumen de caja">
                 <div class="receipt-line"><span>VALOR APERTURA</span><strong id="receiptOpening"></strong></div>
+                <div class="receipt-line"><span>VENTAS NETAS</span><strong id="receiptSales"></strong></div>
                 <div class="receipt-line"><span>VENTA EFECTIVO</span><strong id="receiptCashSales"></strong></div>
                 <div class="receipt-line"><span>VENTA TARJETA</span><strong id="receiptCardSales"></strong></div>
                 <div class="receipt-line"><span>VENTA TRANSFERENCIA</span><strong id="receiptTransferSales"></strong></div>
-                <div class="receipt-line"><span>TOTAL VENTA</span><strong id="receiptSales"></strong></div>
                 <div class="receipt-line"><span>PROPINA CONTADO</span><strong id="receiptTips"></strong></div>
-                <div class="receipt-line"><span>PROPINA OTROS</span><strong id="receiptOtherTips"></strong></div>
                 <div class="receipt-line"><span>DOMICILIOS</span><strong id="receiptDomicilios"></strong></div>
                 <div class="receipt-line"><span>TOTAL DESCUENTO</span><strong id="receiptDiscounts"></strong></div>
                 <div class="receipt-line"><span>TOTAL GASTOS</span><strong id="receiptExpenses"></strong></div>
                 <div class="receipt-line receipt-total"><span>VALOR CIERRE / BALANCE FINAL</span><strong id="receiptBalance"></strong></div>
+            </section>
+
+            <section class="receipt-calculation" aria-label="Detalle de cálculos">
+                <h3>DESGLOSE DE LOS CÁLCULOS</h3>
+
+                <div class="receipt-calculation-group">
+                    <h4>1. Ventas por método de pago</h4>
+                    <div class="receipt-line"><span>Efectivo</span><strong id="receiptCalcCashSales"></strong></div>
+                    <div class="receipt-line"><span>Tarjeta</span><strong id="receiptCalcCardSales"></strong></div>
+                    <div class="receipt-line"><span>Transferencia</span><strong id="receiptCalcTransferSales"></strong></div>
+                    <p class="receipt-formula"><strong>Suma:</strong> <span id="receiptSalesSumFormula"></span></p>
+                </div>
+
+                <div class="receipt-calculation-group">
+                    <h4>2. Domicilios y descuentos</h4>
+                    <div class="receipt-line"><span>Domicilios cobrados</span><strong id="receiptCalcDomicilios"></strong></div>
+                    <p>Los domicilios se muestran por separado y no forman parte del balance esperado.</p>
+                    <div class="receipt-line"><span>Descuentos aplicados</span><strong id="receiptCalcDiscounts"></strong></div>
+                </div>
+
+                <div class="receipt-calculation-group">
+                    <h4>3. Gastos del turno</h4>
+                    <div class="receipt-line"><span>Efectivo</span><strong id="receiptCashExpenses"></strong></div>
+                    <div class="receipt-line"><span>Tarjeta</span><strong id="receiptCardExpenses"></strong></div>
+                    <div class="receipt-line"><span>Transferencia</span><strong id="receiptTransferExpenses"></strong></div>
+                    <p class="receipt-formula"><strong>Total usado:</strong> <span id="receiptExpensesFormula"></span></p>
+                </div>
+
+                <div class="receipt-calculation-group">
+                    <h4>4. Balance final esperado</h4>
+                    <p class="receipt-formula" id="receiptBalanceFormula"></p>
+                    <p class="receipt-formula"><strong>Total de ventas netas:</strong> <span id="receiptCalcNetSales"></span></p>
+                    <p class="receipt-formula"><strong>Menos gastos:</strong> <span id="receiptCalcExpenses"></span></p>
+                    <p class="receipt-formula"><strong>Menos propinas:</strong> <span id="receiptCalcTips"></span></p>
+                    <div class="receipt-line receipt-total"><span>RESULTADO</span><strong id="receiptCalcBalance"></strong></div>
+                </div>
+
+                <div class="receipt-calculation-group">
+                    <h4>5. Conteo físico</h4>
+                    <div class="receipt-line"><span>Efectivo contado</span><strong id="receiptCashCounted"></strong></div>
+                    <div class="receipt-line"><span>Diferencia de caja</span><strong id="receiptCashDifference"></strong></div>
+                    <div class="receipt-note" id="receiptDifferenceStatus"></div>
+                </div>
+            </section>
+
+            <section class="receipt-notes" aria-label="Notas del cierre">
+                <h3>NOTAS DEL CIERRE</h3>
+                <p id="receiptNotes">Sin notas registradas.</p>
             </section>
 
             <section class="receipt-extra">
@@ -54,6 +101,6 @@
         </article>
     </main>
     <script src="./static/js/api-config.js?v=2"></script>
-    <script src="./static/js/factura-cierre.js?v=4"></script>
+    <script src="./static/js/factura-cierre.js?v=5"></script>
 </body>
 </html>
