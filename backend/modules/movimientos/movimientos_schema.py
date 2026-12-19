@@ -73,7 +73,7 @@ class MovimientoComprobanteResponse(BaseModel):
 
 class MovimientoUpdate(BaseModel):
     estado: Optional[bool] = Field(None, description="Estado del movimiento")
-    propina: Optional[Decimal] = Field(None, description="Valor de la propina")
+    propina: Optional[Decimal] = Field(None, ge=0, description="Valor de la propina")
     domicilio: Optional[Decimal] = Field(None, description="Valor del domicilio")
     total: Optional[Decimal] = Field(None, description="Valor total")
     id_caja: Optional[int] = Field(None, description="ID de la caja asociada")

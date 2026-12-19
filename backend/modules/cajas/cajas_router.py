@@ -10,6 +10,8 @@ from modules.cajas.cajas_schema import (
     CajasResponse,
     CajaRecalculoAuditResponse,
     CajaRecalculoRequest,
+    CajaRepartoEfectivoRequest,
+    CajaRepartoEfectivoResponse,
     CajasUpdate,
 )
 from modules.cajas.cajas_service import CajasService
@@ -125,6 +127,37 @@ async def read_caja_comprobante(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
     service = CajasService(db)
     return await service.get_comprobante(caja_id)
+
+
+@router.get(
+    "/{caja_id}/reparto-efectivo",
+    response_model=CajaRepartoEfectivoResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def read_caja_reparto_efectivo(
+    caja_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role_name"] not in ["Administrador", "Cajero"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
+    return await CajasService(db).get_reparto_efectivo(caja_id)
+
+
+@router.put(
+    "/{caja_id}/reparto-efectivo",
+    response_model=CajaRepartoEfectivoResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def save_caja_reparto_efectivo(
+    caja_id: int,
+    data: CajaRepartoEfectivoRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role_name"] not in ["Administrador", "Cajero"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
+    return await CajasService(db).save_reparto_efectivo(caja_id, data, current_user["id"])
 
 
 @router.post("/{caja_id}/cierre-apertura", response_model=CajasCierreAperturaResponse, status_code=status.HTTP_200_OK)

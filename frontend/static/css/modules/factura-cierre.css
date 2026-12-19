@@ -2,6 +2,8 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 .receipt-page{max-width:760px;margin:0 auto;padding:24px}
 .receipt-actions{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
 .receipt-actions a,.receipt-actions button{border:1px solid #8a7967;border-radius:6px;padding:10px 14px;background:#fff;color:#29231d;font:600 13px Manrope,sans-serif;text-decoration:none;cursor:pointer}
+.receipt-actions .receipt-cash-split{background:#f5eee5;color:#69421f}
+.receipt-actions .receipt-cash-split[hidden]{display:none}
 .receipt-actions button{background:#2c241d;color:#fff}
 .receipt-actions button:disabled{opacity:.5;cursor:wait}
 .receipt-status{padding:18px;background:#fff;border-radius:8px;color:#62584f}
@@ -35,6 +37,8 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 .receipt-note-warning{border-left-color:#a56c27;background:#fbf3e8}
 .receipt-notes{padding:13px 0;border-bottom:1px dashed #81796f}
 .receipt-notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.receipt-cash-split[hidden]{display:none}
+.receipt-cash-split>p{margin:6px 0;font-size:10px;overflow-wrap:anywhere}
 @media(max-width:520px){.receipt-page{padding:12px}.receipt{padding:22px 18px}.receipt-actions a,.receipt-actions button{padding:9px 10px;font-size:11px}}
 @media print{
 	@page{margin:4mm}

@@ -5,7 +5,13 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from modules.cajas.cajas_schema import CajasCreate, CajasCierreApertura, CajasUpdate
+from modules.cajas.cajas_schema import (
+    CajaRepartoEfectivoRequest,
+    CajasCreate,
+    CajasCierreApertura,
+    CajasUpdate,
+)
+from modules.cajas.reparto_efectivo import DENOMINACIONES_COP, calcular_reparto_efectivo
 
 from core.logger import logger
 from core.security import verify_password
@@ -87,7 +93,8 @@ class CajasService:
                         COUNT(*) AS cantidad_pagos,
                         SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN valor ELSE 0 END) AS efectivo,
                         SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN valor ELSE 0 END) AS tarjeta,
-                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN valor ELSE 0 END) AS transferencia
+                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN valor ELSE 0 END) AS transferencia,
+                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'rappi' THEN valor ELSE 0 END) AS rappi
                     FROM metodos_pagos
                     GROUP BY movimiento_id
                 ),
@@ -101,7 +108,8 @@ class CajasService:
                         COALESCE(p.cantidad_pagos, 0) AS cantidad_pagos,
                         COALESCE(p.efectivo, 0) AS pago_efectivo,
                         COALESCE(p.tarjeta, 0) AS pago_tarjeta,
-                        COALESCE(p.transferencia, 0) AS pago_transferencia
+                        COALESCE(p.transferencia, 0) AS pago_transferencia,
+                        COALESCE(p.rappi, 0) AS pago_rappi
                     FROM movimiento m
                     LEFT JOIN pagos_por_movimiento p ON p.movimiento_id = m.id
                     WHERE m.id_caja = :id_caja
@@ -116,7 +124,7 @@ class CajasService:
                     COALESCE(SUM(CASE
                         WHEN cantidad_pagos > 0 THEN pago_efectivo - COALESCE(domicilio, 0)
                         WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
-                        WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia') THEN -COALESCE(domicilio, 0)
+                        WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia', 'rappi') THEN -COALESCE(domicilio, 0)
                         ELSE 0
                     END), 0) AS venta_efectivo,
                     COALESCE(SUM(CASE
@@ -128,7 +136,12 @@ class CajasService:
                         WHEN cantidad_pagos > 0 THEN pago_transferencia
                         WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN total
                         ELSE 0
-                    END), 0) AS venta_transferencia
+                    END), 0) AS venta_transferencia,
+                    COALESCE(SUM(CASE
+                        WHEN cantidad_pagos > 0 THEN pago_rappi
+                        WHEN LOWER(TRIM(metodo::text)) = 'rappi' THEN total
+                        ELSE 0
+                    END), 0) AS venta_rappi
                 FROM ventas;
             """),
             {"id_caja": caja_id},
@@ -169,6 +182,7 @@ class CajasService:
         cash_sales = sales["venta_efectivo"] if has_sales else caja["ingresos_efectivo"] or 0
         card_sales = sales["venta_tarjeta"] if has_sales else caja["ingresos_tarjeta"] or 0
         transfer_sales = sales["venta_transferencia"] if has_sales else caja["ingresos_transferencia"] or 0
+        rappi_sales = sales["venta_rappi"] if has_sales else 0
         expenses = max(recorded_expenses, classified_expenses)
         discounts = discount_result.scalar_one() if has_sales else None
         closing_user = None
@@ -194,6 +208,7 @@ class CajasService:
             "venta_efectivo": cash_sales,
             "venta_tarjeta": card_sales,
             "venta_transferencia": transfer_sales,
+            "venta_rappi": rappi_sales,
             "propinas": tips,
             "domicilios": domicilios,
             "gastos": expenses,
@@ -204,6 +219,136 @@ class CajasService:
             "factura_inicial": caja["factura_inicial"],
             "factura_final": caja["factura_final"],
             "usuario_cierre": closing_user,
+        }
+
+    async def get_reparto_efectivo(self, caja_id: int) -> dict:
+        comprobante = await self.get_comprobante(caja_id)
+        result = await self.db.execute(
+            text("""
+                SELECT caja_id, conteo, base_deseada, cantidad_empleados,
+                       efectivo_contado, base_asignada, base_faltante,
+                       propina_por_empleado, propinas_repartidas, propinas_sin_repartir,
+                       pagos_empleados, base_denominaciones, propinas_denominaciones,
+                       propina_pendiente_efectivo, efectivo_negocio,
+                       efectivo_negocio_denominaciones, fecha_actualizacion
+                FROM public.caja_reparto_efectivo
+                WHERE caja_id = :caja_id;
+            """),
+            {"caja_id": caja_id},
+        )
+        stored = result.mappings().first()
+        if stored is None:
+            return {
+                "caja_id": caja_id,
+                "guardado": False,
+                "propinas_total": comprobante["propinas"],
+            }
+        return {
+            **dict(stored),
+            "guardado": True,
+            "propinas_total": comprobante["propinas"],
+        }
+
+    async def save_reparto_efectivo(
+        self,
+        caja_id: int,
+        data: CajaRepartoEfectivoRequest,
+        usuario_id: UUID | None,
+    ) -> dict:
+        comprobante = await self.get_comprobante(caja_id)
+        denominaciones = {str(valor) for valor in DENOMINACIONES_COP}
+        desconocidas = set(data.cantidades) - denominaciones
+        if desconocidas:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Denominaciones no reconocidas: {', '.join(sorted(desconocidas))}.",
+            )
+        if any(cantidad < 0 for cantidad in data.cantidades.values()):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Las cantidades de billetes y monedas no pueden ser negativas.",
+            )
+
+        conteo = {
+            str(valor): data.cantidades.get(str(valor), 0)
+            for valor in DENOMINACIONES_COP
+        }
+        reparto = calcular_reparto_efectivo(
+            comprobante["propinas"],
+            conteo,
+            data.base_deseada,
+            data.cantidad_empleados,
+        )
+        params = {
+            "caja_id": caja_id,
+            "conteo": json.dumps(reparto["conteo"]),
+            "base_deseada": reparto["base_deseada"],
+            "cantidad_empleados": reparto["cantidad_empleados"],
+            "propinas_total": str(reparto["propinas_total"]),
+            "efectivo_contado": reparto["efectivo_contado"],
+            "base_asignada": reparto["base_asignada"],
+            "base_faltante": reparto["base_faltante"],
+            "propina_por_empleado": reparto["propina_por_empleado"],
+            "propinas_repartidas": reparto["propinas_repartidas"],
+            "propinas_sin_repartir": str(reparto["propinas_sin_repartir"]),
+            "pagos_empleados": json.dumps(reparto["pagos_empleados"]),
+            "base_denominaciones": json.dumps(reparto["base_denominaciones"]),
+            "propinas_denominaciones": json.dumps(reparto["propinas_denominaciones"]),
+            "propina_pendiente_efectivo": str(reparto["propina_pendiente_efectivo"]),
+            "efectivo_negocio": str(reparto["efectivo_negocio"]),
+            "efectivo_negocio_denominaciones": json.dumps(reparto["efectivo_negocio_denominaciones"]),
+            "actualizado_por": usuario_id,
+        }
+        result = await self.db.execute(
+            text("""
+                INSERT INTO public.caja_reparto_efectivo (
+                    caja_id, conteo, base_deseada, cantidad_empleados, propinas_total,
+                    efectivo_contado, base_asignada, base_faltante, propina_por_empleado,
+                    propinas_repartidas, propinas_sin_repartir, pagos_empleados,
+                    base_denominaciones, propinas_denominaciones, propina_pendiente_efectivo,
+                    efectivo_negocio, efectivo_negocio_denominaciones, actualizado_por
+                ) VALUES (
+                    :caja_id, CAST(:conteo AS jsonb), :base_deseada, :cantidad_empleados,
+                    :propinas_total, :efectivo_contado, :base_asignada, :base_faltante,
+                    :propina_por_empleado, :propinas_repartidas, :propinas_sin_repartir,
+                    CAST(:pagos_empleados AS jsonb), CAST(:base_denominaciones AS jsonb),
+                    CAST(:propinas_denominaciones AS jsonb), :propina_pendiente_efectivo,
+                    :efectivo_negocio, CAST(:efectivo_negocio_denominaciones AS jsonb),
+                    :actualizado_por
+                )
+                ON CONFLICT (caja_id) DO UPDATE SET
+                    conteo = EXCLUDED.conteo,
+                    base_deseada = EXCLUDED.base_deseada,
+                    cantidad_empleados = EXCLUDED.cantidad_empleados,
+                    propinas_total = EXCLUDED.propinas_total,
+                    efectivo_contado = EXCLUDED.efectivo_contado,
+                    base_asignada = EXCLUDED.base_asignada,
+                    base_faltante = EXCLUDED.base_faltante,
+                    propina_por_empleado = EXCLUDED.propina_por_empleado,
+                    propinas_repartidas = EXCLUDED.propinas_repartidas,
+                    propinas_sin_repartir = EXCLUDED.propinas_sin_repartir,
+                    pagos_empleados = EXCLUDED.pagos_empleados,
+                    base_denominaciones = EXCLUDED.base_denominaciones,
+                    propinas_denominaciones = EXCLUDED.propinas_denominaciones,
+                    propina_pendiente_efectivo = EXCLUDED.propina_pendiente_efectivo,
+                    efectivo_negocio = EXCLUDED.efectivo_negocio,
+                    efectivo_negocio_denominaciones = EXCLUDED.efectivo_negocio_denominaciones,
+                    fecha_actualizacion = CURRENT_TIMESTAMP,
+                    actualizado_por = EXCLUDED.actualizado_por
+                RETURNING caja_id, conteo, base_deseada, cantidad_empleados,
+                          efectivo_contado, base_asignada, base_faltante,
+                          propina_por_empleado, propinas_repartidas, propinas_sin_repartir,
+                          pagos_empleados, base_denominaciones, propinas_denominaciones,
+                          propina_pendiente_efectivo, efectivo_negocio,
+                          efectivo_negocio_denominaciones, fecha_actualizacion;
+            """),
+            params,
+        )
+        await self.db.commit()
+        return {
+            **dict(result.mappings().one()),
+            "guardado": True,
+            "propinas_total": comprobante["propinas"],
         }
 
     async def recalcular_caja(
@@ -298,7 +443,7 @@ class CajasService:
                         COALESCE(SUM(CASE
                             WHEN cantidad_pagos > 0 THEN pago_efectivo - COALESCE(domicilio, 0)
                             WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
-                            WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia') THEN -COALESCE(domicilio, 0)
+                            WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia', 'rappi') THEN -COALESCE(domicilio, 0)
                             ELSE 0
                         END), 0) AS ingresos_efectivo,
                         COALESCE(SUM(CASE
@@ -686,7 +831,7 @@ class CajasService:
                     COALESCE(SUM(CASE
                         WHEN cantidad_pagos > 0 THEN pago_efectivo - COALESCE(domicilio, 0)
                         WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
-                        WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia') THEN -COALESCE(domicilio, 0)
+                        WHEN LOWER(TRIM(metodo::text)) IN ('tarjeta', 'transferencia', 'rappi') THEN -COALESCE(domicilio, 0)
                         ELSE 0
                     END), 0) AS ingresos_efectivo,
                     COALESCE(SUM(CASE

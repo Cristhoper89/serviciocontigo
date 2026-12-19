@@ -67,6 +67,10 @@ body{overflow:auto}
 .mov-card-action svg{width:14px}
 .mov-card-payment{border-color:rgba(216,168,91,.5);background:rgba(216,168,91,.08);color:var(--color-primary)}
 .mov-card-payment:hover{background:rgba(216,168,91,.16)}
+.mov-card-tip{border-color:rgba(67,160,71,.55);background:rgba(67,160,71,.08);color:#80c784}
+.mov-card-tip:hover{background:rgba(67,160,71,.16)}
+.mov-card-no-tip{border-color:rgba(231,76,60,.5);background:rgba(231,76,60,.07);color:#ef8b7e}
+.mov-card-no-tip:hover{background:rgba(231,76,60,.14)}
 .mov-card-reactivate{border-color:rgba(67,160,71,.55);background:rgba(67,160,71,.1);color:#80c784}
 .mov-card-reactivate:hover{background:rgba(67,160,71,.2)}
 .mov-detail{padding:0 20px 20px;border-top:1px solid var(--color-border)}
@@ -113,6 +117,8 @@ body{overflow:auto}
 .metodo-pago-modal h2,.metodo-pago-modal>p{text-align:center}
 .metodo-pago-modal>label{display:block;margin-top:18px;color:var(--color-text-secondary);font-size:12px}
 .metodo-pago-modal>select,.mov-pago-mixto input{width:100%;box-sizing:border-box;margin-top:7px;padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input);color:var(--color-text);font:inherit}
+.metodo-pago-modal input,.metodo-pago-modal select{width:100%;box-sizing:border-box;margin-top:7px;padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input);color:var(--color-text);font:inherit}
+.metodo-pago-modal>label[hidden]{display:none}
 .mov-pago-mixto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
 .mov-pago-mixto[hidden]{display:none}
 .mov-pago-mixto label{color:var(--color-text-secondary);font-size:11px}

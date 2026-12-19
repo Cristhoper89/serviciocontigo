@@ -38,6 +38,13 @@ const pagoMixtoModal = document.getElementById("pagoMixtoModal");
 const pagoMixtoMensaje = document.getElementById("pagoMixtoMensaje");
 const metodoPagoError = document.getElementById("metodoPagoError");
 const guardarMetodoPago = document.getElementById("guardarMetodoPago");
+const propinaModal = document.getElementById("propinaModal");
+const propinaNueva = document.getElementById("propinaNueva");
+const propinaMetodoAjuste = document.getElementById("propinaMetodoAjuste");
+const propinaMetodoAjusteLabel = document.getElementById("propinaMetodoAjusteLabel");
+const propinaError = document.getElementById("propinaError");
+const guardarPropina = document.getElementById("guardarPropina");
+const quitarPropina = document.getElementById("quitarPropina");
 const inputFechaDesde = document.getElementById("fechaDesde");
 const inputFechaHasta = document.getElementById("fechaHasta");
 const filtroMetodoPago = document.getElementById("filtroMetodoPago");
@@ -49,7 +56,8 @@ const selectorTamanoPagina = document.getElementById("movPageSize");
 const pagosMixtosInputs = {
 	Efectivo: document.getElementById("pagoMixtoModalEfectivo"),
 	Transferencia: document.getElementById("pagoMixtoModalTransferencia"),
-	Tarjeta: document.getElementById("pagoMixtoModalTarjeta")
+	Tarjeta: document.getElementById("pagoMixtoModalTarjeta"),
+	Rappi: document.getElementById("pagoMixtoModalRappi")
 };
 
 function headersMovimientos() {
@@ -297,6 +305,18 @@ function tarjetaMovimiento(movimiento) {
 				Cambiar método de pago
 			</button>`
 			: "",
+		puedeCambiarMetodo(movimiento)
+			? `<button class="mov-card-action mov-card-tip" type="button" data-accion="editar-propina" data-id="${movimiento.id}">
+				<i data-lucide="pencil"></i>
+				Editar propina
+			</button>`
+			: "",
+		puedeCambiarMetodo(movimiento) && valorNumero(movimiento.propina) > 0
+			? `<button class="mov-card-action mov-card-no-tip" type="button" data-accion="sin-propina" data-id="${movimiento.id}">
+				<i data-lucide="circle-off"></i>
+				Sin propina
+			</button>`
+			: "",
 		puedeReactivar(movimiento)
 			? `<button class="mov-card-action mov-card-reactivate" type="button" data-accion="reactivar" data-id="${movimiento.id}">
 				<i data-lucide="rotate-ccw"></i>
@@ -541,6 +561,148 @@ async function abrirCambioMetodo(movimiento) {
 	lucide.createIcons();
 }
 
+async function cargarPagosPropina(movimiento) {
+	const detalle = await cargarDetalleMovimiento(movimiento.id);
+	if (!detalle) return null;
+	const pagosActuales = (detalle.pagos || []).map(pago => ({
+		metodo: pago.metodo,
+		valor: Math.round(valorNumero(pago.valor) * 100) / 100
+	}));
+	if (!pagosActuales.length && movimiento.metodo !== "Mixto" && valorNumero(movimiento.total) > 0) {
+		pagosActuales.push({metodo: movimiento.metodo || "Efectivo", valor: valorNumero(movimiento.total)});
+	}
+	return pagosActuales;
+}
+
+async function abrirEditorPropina(movimiento, valorInicial = null) {
+	if (!puedeCambiarMetodo(movimiento)) return;
+	const pagosActuales = await cargarPagosPropina(movimiento);
+	if (!pagosActuales) return;
+	movimientoPagoPendiente = movimiento;
+	propinaNueva.value = String(valorInicial == null ? valorNumero(movimiento.propina) : valorInicial);
+	propinaError.hidden = true;
+	propinaError.textContent = "";
+	const esMixto = movimiento.metodo === "Mixto";
+	propinaMetodoAjusteLabel.hidden = !esMixto;
+	if (esMixto) {
+		const elegido = pagosActuales.find(pago => pago.valor >= valorNumero(movimiento.propina))
+			|| pagosActuales[0];
+		propinaMetodoAjuste.value = elegido ? elegido.metodo : "Efectivo";
+	}
+	document.getElementById("propinaModalTitle").textContent = `Editar propina · Movimiento #${movimiento.id}`;
+	document.getElementById("guardarPropina").textContent = valorNumero(propinaNueva.value) === 0
+		? "Guardar sin propina"
+		: "Guardar";
+	propinaModal.hidden = false;
+	propinaNueva.focus();
+}
+
+function mostrarErrorPropina(message) {
+	propinaError.textContent = message;
+	propinaError.hidden = false;
+}
+
+async function aplicarCambioPropina(movimiento, nuevaPropina, pagosActuales, metodoAjuste = null) {
+	const delta = Math.round((nuevaPropina - valorNumero(movimiento.propina)) * 100) / 100;
+	const nuevoTotal = Math.round((valorNumero(movimiento.total) + delta) * 100) / 100;
+	if (nuevoTotal < 0) {
+		throw new Error("La propina no puede dejar el total de la cuenta en negativo.");
+	}
+
+	let metodo = movimiento.metodo || "Efectivo";
+	let pagos = [];
+	if (movimiento.metodo === "Mixto") {
+		if (!pagosActuales.length) {
+			throw new Error("No se encontró el desglose de pago mixto para ajustar la propina.");
+		}
+		const metodoSeleccionado = metodoAjuste || "Efectivo";
+		const indice = pagosActuales.findIndex(pago => pago.metodo === metodoSeleccionado);
+		const montoActual = indice >= 0 ? pagosActuales[indice].valor : 0;
+		if (montoActual + delta < 0) {
+			throw new Error("Ese método no tiene suficiente saldo para retirar la propina; elige otro.");
+		}
+		pagos = pagosActuales.map(pago => ({...pago}));
+		if (indice >= 0) {
+			pagos[indice].valor = Math.round((montoActual + delta) * 100) / 100;
+		} else if (delta > 0) {
+			pagos.push({metodo: metodoSeleccionado, valor: delta});
+		}
+		pagos = pagos.filter(pago => pago.valor > 0);
+		if (pagos.length >= 2) metodo = "Mixto";
+		else if (pagos.length === 1) metodo = pagos[0].metodo;
+		else metodo = metodoSeleccionado;
+	} else if (nuevoTotal > 0) {
+		pagos = [{metodo, valor: nuevoTotal}];
+	}
+
+	guardando = true;
+	guardarPropina.disabled = true;
+	quitarPropina.disabled = true;
+	try {
+		const updated = await apiMovimientos(`/movimientos/${movimiento.id}`, "PUT", {
+			propina: nuevaPropina,
+			total: nuevoTotal,
+			metodo,
+			pagos
+		});
+		movimientos = movimientos.map(item => item.id === movimiento.id
+			? {...item, ...updated, caja_estado: item.caja_estado}
+			: item);
+		detallesPorMovimiento[movimiento.id] = {
+			...(detallesPorMovimiento[movimiento.id] || {consumos: []}),
+			pagos: pagos.map(pago => ({movimiento_id: movimiento.id, ...pago}))
+		};
+		propinaModal.hidden = true;
+		movimientoPagoPendiente = null;
+		render();
+		mostrarMensaje("Propina y total actualizados correctamente.", "success");
+	} finally {
+		guardando = false;
+		guardarPropina.disabled = false;
+		quitarPropina.disabled = false;
+	}
+}
+
+async function guardarPropinaMovimiento(sinPropina = false) {
+	const movimiento = movimientoPagoPendiente;
+	if (!movimiento || !puedeCambiarMetodo(movimiento)) {
+		propinaModal.hidden = true;
+		return;
+	}
+	const pagosActuales = await cargarPagosPropina(movimiento);
+	if (!pagosActuales) return;
+	const nuevaPropina = sinPropina ? 0 : Math.round((Number(propinaNueva.value) || 0) * 100) / 100;
+	if (nuevaPropina < 0) {
+		mostrarErrorPropina("La propina no puede ser negativa.");
+		return;
+	}
+	try {
+		await aplicarCambioPropina(
+			movimiento,
+			nuevaPropina,
+			pagosActuales,
+			propinaMetodoAjuste.value
+		);
+	} catch (error) {
+		mostrarErrorPropina(error instanceof Error ? error.message : "No se pudo actualizar la propina.");
+	}
+}
+
+async function marcarSinPropina(movimiento) {
+	if (!puedeCambiarMetodo(movimiento)) return;
+	const pagosActuales = await cargarPagosPropina(movimiento);
+	if (!pagosActuales) return;
+	if (movimiento.metodo === "Mixto") {
+		await abrirEditorPropina(movimiento, 0);
+		return;
+	}
+	try {
+		await aplicarCambioPropina(movimiento, 0, pagosActuales);
+	} catch (error) {
+		mostrarMensaje(error instanceof Error ? error.message : "No se pudo quitar la propina.", "error");
+	}
+}
+
 async function guardarCambioMetodo() {
 	if (!movimientoPagoPendiente || !puedeCambiarMetodo(movimientoPagoPendiente)) {
 		modalMetodoPago.hidden = true;
@@ -720,6 +882,18 @@ document.getElementById("movList").addEventListener("click", event => {
 	if (accion === "cambiar-metodo") {
 		const movimiento = movimientos.find(item => item.id === id);
 		if (movimiento) abrirCambioMetodo(movimiento);
+		return;
+	}
+
+	if (accion === "editar-propina") {
+		const movimiento = movimientos.find(item => item.id === id);
+		if (movimiento) abrirEditorPropina(movimiento);
+		return;
+	}
+
+	if (accion === "sin-propina") {
+		const movimiento = movimientos.find(item => item.id === id);
+		if (movimiento) marcarSinPropina(movimiento);
 	}
 });
 
@@ -746,6 +920,27 @@ document.getElementById("cancelarMetodoPago").addEventListener("click", () => {
 modalMetodoPago.addEventListener("click", event => {
 	if (event.target === modalMetodoPago) {
 		modalMetodoPago.hidden = true;
+		movimientoPagoPendiente = null;
+	}
+});
+
+propinaNueva.addEventListener("input", () => {
+	document.getElementById("guardarPropina").textContent =
+		Number(propinaNueva.value) === 0 ? "Guardar sin propina" : "Guardar";
+});
+guardarPropina.addEventListener("click", () => {
+	if (!guardando) guardarPropinaMovimiento();
+});
+quitarPropina.addEventListener("click", () => {
+	if (!guardando) guardarPropinaMovimiento(true);
+});
+document.getElementById("cancelarPropina").addEventListener("click", () => {
+	propinaModal.hidden = true;
+	movimientoPagoPendiente = null;
+});
+propinaModal.addEventListener("click", event => {
+	if (event.target === propinaModal) {
+		propinaModal.hidden = true;
 		movimientoPagoPendiente = null;
 	}
 });

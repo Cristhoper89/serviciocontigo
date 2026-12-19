@@ -7,11 +7,13 @@ class MetodoPagoEnum(str, Enum):
     efectivo = "Efectivo"
     transferencia = "Transferencia"
     tarjeta = "Tarjeta"
+    rappi = "Rappi"
 
 class MetodoPagoMovimientoEnum(str, Enum):
     efectivo = "Efectivo"
     transferencia = "Transferencia"
     tarjeta = "Tarjeta"
+    rappi = "Rappi"
     mixto = "Mixto"
 
 class MetodoPagoDetalle(BaseModel):

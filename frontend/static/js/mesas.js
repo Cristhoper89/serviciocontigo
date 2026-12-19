@@ -58,7 +58,8 @@ const pagoMixtoEstado = document.getElementById("pagoMixtoEstado");
 const pagosMixtosInputs = {
     Efectivo: document.getElementById("pagoMixtoEfectivo"),
     Transferencia: document.getElementById("pagoMixtoTransferencia"),
-    Tarjeta: document.getElementById("pagoMixtoTarjeta")
+    Tarjeta: document.getElementById("pagoMixtoTarjeta"),
+    Rappi: document.getElementById("pagoMixtoRappi")
 };
 
 const btnCancelarPedido = document.getElementById("btnCancelarPedido");

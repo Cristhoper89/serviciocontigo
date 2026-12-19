@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from modules.cajas.cajas_schema import CajasUpdate
 from modules.cajas.cajas_service import CajasService
+from modules.cajas.reparto_efectivo import calcular_reparto_efectivo
 
 
 class FakeResult:
@@ -157,7 +158,128 @@ class FakeCloseSession:
         pass
 
 
+class FakeComprobanteSession:
+    def __init__(self):
+        self.sales_query = None
+
+    async def execute(self, statement, params=None):
+        query = str(statement)
+        if "FROM caja c" in query:
+            return FakeResult(row={
+                "id": 8,
+                "fecha": None,
+                "fecha_apertura": None,
+                "fecha_cierre": None,
+                "ingresos_efectivo": Decimal("0"),
+                "ingresos_tarjeta": Decimal("0"),
+                "ingresos_transferencia": Decimal("0"),
+                "egresos_efectivo": Decimal("0"),
+                "egresos_tarjeta": Decimal("0"),
+                "egresos_transferencia": Decimal("0"),
+                "total_propinas": Decimal("0"),
+                "balance_inicial": Decimal("100"),
+                "balance_final": Decimal("225"),
+                "efectivo_contado": None,
+                "diferencia_caja": None,
+                "notas_cierre": None,
+                "estado": "cerrada",
+                "cierre_nombre": "Cajero",
+                "cierre_username": "cajero",
+                "cierre_email": "cajero@example.com",
+                "factura_inicial": 10,
+                "factura_final": 10,
+            })
+        if "WITH pagos_por_movimiento" in query and "AS venta_rappi" in query:
+            self.sales_query = query
+            return FakeResult(row={
+                "ventas": Decimal("125"),
+                "propinas": Decimal("0"),
+                "domicilios": Decimal("0"),
+                "ventas_count": 1,
+                "venta_efectivo": Decimal("0"),
+                "venta_tarjeta": Decimal("0"),
+                "venta_transferencia": Decimal("0"),
+                "venta_rappi": Decimal("125"),
+            })
+        if "SELECT COALESCE(SUM(valor), 0) FROM gasto" in query:
+            return FakeResult(scalar=Decimal("0"))
+        if "SUM(mc.descuento * mc.cantidad)" in query:
+            return FakeResult(scalar=Decimal("0"))
+        raise AssertionError(f"Consulta no esperada en prueba: {query}")
+
+
 class RecalcularCajaTests(unittest.IsolatedAsyncioTestCase):
+    def test_reparto_usa_denominaciones_altas_y_separa_la_base(self):
+        conteo = {
+            "50000": 1,
+            "20000": 1,
+            "10000": 1,
+            "5000": 2,
+            "2000": 1,
+            "1000": 1,
+        }
+
+        result = calcular_reparto_efectivo(Decimal("10000"), conteo, 21000, 2)
+
+        self.assertEqual(result["propina_por_empleado"], 5000)
+        self.assertEqual(result["propinas_repartidas"], 10000)
+        self.assertEqual(result["base_asignada"], 21000)
+        self.assertEqual(result["base_denominaciones"], {"20000": 1, "1000": 1})
+        self.assertEqual(result["efectivo_negocio"], 62000)
+        self.assertEqual(result["efectivo_negocio_denominaciones"]["50000"], 1)
+
+    def test_reparto_encuentra_cambio_exacto_con_billetes_limitados(self):
+        conteo = {"500": 1, "200": 3}
+
+        result = calcular_reparto_efectivo(Decimal("600"), conteo, 0, 1)
+
+        self.assertEqual(result["propina_por_empleado"], 600)
+        self.assertEqual(result["pagos_empleados"][0]["denominaciones"], {"200": 3})
+
+    def test_reparto_reserva_el_sobrante_antes_de_asignar_la_base(self):
+        conteo = {"200": 3, "100": 3, "50": 4}
+
+        result = calcular_reparto_efectivo(Decimal("1100"), conteo, 50, 3)
+
+        self.assertEqual(result["propina_por_empleado"], 350)
+        self.assertEqual(result["propinas_sin_repartir"], Decimal("50"))
+        self.assertEqual(result["propinas_denominaciones"], {"50": 1})
+        self.assertEqual(result["base_asignada"], 0)
+        self.assertEqual(result["efectivo_negocio"], 0)
+
+    def test_reparto_descuenta_propina_pendiente_si_no_hay_denominacion_exacta(self):
+        result = calcular_reparto_efectivo(
+            Decimal("50000"),
+            {"100000": 1},
+            0,
+            1,
+        )
+
+        self.assertEqual(result["propina_pendiente_efectivo"], Decimal("50000"))
+        self.assertEqual(result["efectivo_negocio"], Decimal("50000"))
+        self.assertEqual(
+            {key: count for key, count in result["efectivo_negocio_denominaciones"].items() if count},
+            {"100000": 1},
+        )
+
+    def test_reparto_redondea_hacia_abajo_y_separa_el_sobrante(self):
+        conteo = {"10000": 1, "1000": 9, "200": 3, "100": 3, "50": 2}
+
+        result = calcular_reparto_efectivo(Decimal("10001"), conteo, 0, 3)
+
+        self.assertEqual(result["propina_por_empleado"], 3300)
+        self.assertEqual(result["propinas_repartidas"], 9900)
+        self.assertEqual(result["propinas_sin_repartir"], Decimal("101"))
+        self.assertEqual(result["propina_pendiente_efectivo"], Decimal("1"))
+
+    async def test_comprobante_incluye_ventas_pagadas_con_rappi(self):
+        db = FakeComprobanteSession()
+        report = await CajasService(db).get_comprobante(8)
+
+        self.assertEqual(report["venta_rappi"], Decimal("125"))
+        self.assertIn("AS rappi", db.sales_query)
+        self.assertIn("p.rappi", db.sales_query)
+
     async def test_cerrar_caja_incluye_domicilio_en_la_consulta_de_ventas(self):
         db = FakeCloseSession()
         service = CajasService(db)

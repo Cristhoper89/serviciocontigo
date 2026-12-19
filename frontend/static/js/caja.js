@@ -73,7 +73,7 @@ function expensesForCaja(caja) {
 function summarizeCaja(caja) {
 	const sales = movementsForCaja(caja);
 	const expenses = expensesForCaja(caja);
-	const income = {efectivo: 0, tarjeta: 0, transferencia: 0, otros: 0};
+	const income = {efectivo: 0, tarjeta: 0, transferencia: 0, rappi: 0, otros: 0};
 	const domicilios = sales.reduce((total, sale) => total + numberValue(sale.domicilio), 0);
 
 	sales.forEach(sale => {
@@ -91,6 +91,7 @@ function summarizeCaja(caja) {
 				if (paymentMethod === "efectivo") income.efectivo += paymentIncome;
 				else if (paymentMethod === "tarjeta") income.tarjeta += paymentIncome;
 				else if (paymentMethod === "transferencia") income.transferencia += paymentIncome;
+				else if (paymentMethod === "rappi") income.rappi += paymentIncome;
 				else income.otros += paymentIncome;
 			});
 			income.efectivo -= delivery;
@@ -101,6 +102,9 @@ function summarizeCaja(caja) {
 		} else if (method === "transferencia") {
 			income.efectivo -= delivery;
 			income.transferencia += saleTotal;
+		} else if (method === "rappi") {
+			income.efectivo -= delivery;
+			income.rappi += saleTotal;
 		}
 		else income.otros += saleIncome;
 	});
@@ -121,7 +125,7 @@ function summarizeCaja(caja) {
 	const classifiedExpenses = expense.efectivo + expense.tarjeta + expense.transferencia;
 	expense.sinMetodo = Math.max(0, expenseTotal - classifiedExpenses);
 
-	const totalIncome = income.efectivo + income.tarjeta + income.transferencia + income.otros;
+	const totalIncome = income.efectivo + income.tarjeta + income.transferencia + income.rappi + income.otros;
 	const totalExpenses = Math.max(expenseTotal, classifiedExpenses);
 	const tips = sales.length
 		? sales.reduce((total, sale) => total + numberValue(sale.propina), 0)
@@ -152,7 +156,7 @@ function renderCaja(caja) {
 		document.getElementById("balanceLabel").textContent = "Balance estimado";
 		[
 			"totalIngresos", "totalGastos", "balanceFinal", "ingresoEfectivo",
-			"ingresoTransferencia", "ingresoTarjeta", "ingresoOtros", "balanceInicial",
+			"ingresoTransferencia", "ingresoTarjeta", "ingresoRappi", "ingresoOtros", "balanceInicial",
 			"detalleGastos", "detallePropinas", "detalleDomicilios", "totalDescontado"
 		].forEach(id => { document.getElementById(id).textContent = money(0); });
 		return;
@@ -171,6 +175,7 @@ function renderCaja(caja) {
 	document.getElementById("ingresoEfectivo").textContent = money(summary.income.efectivo);
 	document.getElementById("ingresoTransferencia").textContent = money(summary.income.transferencia);
 	document.getElementById("ingresoTarjeta").textContent = money(summary.income.tarjeta);
+	document.getElementById("ingresoRappi").textContent = money(summary.income.rappi);
 	document.getElementById("ingresoOtros").textContent = money(summary.income.otros);
 	document.getElementById("balanceInicial").textContent = money(caja.balance_inicial);
 	document.getElementById("detalleGastos").textContent = money(totalExpenses);

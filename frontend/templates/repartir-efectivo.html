@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Repartir efectivo | Cabaña</title>
+    <link rel="stylesheet" href="./static/css/base/variables.css">
+    <link rel="stylesheet" href="./static/css/base/global.css">
+    <link rel="stylesheet" href="./static/css/modules/repartir-efectivo.css?v=1">
+</head>
+<body>
+    <main class="cash-split-page">
+        <nav class="cash-split-actions" aria-label="Acciones">
+            <a id="cashSplitBack" href="/caja">Volver a caja</a>
+            <button id="cashSplitPrint" type="button" disabled>Imprimir resumen</button>
+        </nav>
+
+        <header class="cash-split-header">
+            <span class="eyebrow">Distribución de efectivo</span>
+            <h1 id="cashSplitTitle">Reparto de efectivo</h1>
+            <p>No uses “ventas en efectivo”: ingresa los billetes y monedas que realmente hay en caja, incluida la base actual. Separa primero las propinas, luego la nueva base y muestra el efectivo neto para el negocio.</p>
+        </header>
+
+        <p class="cash-split-status" id="cashSplitStatus" role="status" aria-live="polite">Cargando datos de la caja...</p>
+
+        <form id="cashSplitForm" hidden>
+            <section class="cash-split-summary">
+                <article><span>Propinas registradas</span><strong id="cashSplitTips">$0</strong></article>
+                <article><span>Efectivo contado</span><strong id="cashSplitCashTotal">$0</strong></article>
+            </section>
+
+            <section class="cash-split-panel">
+                <div class="cash-split-panel-heading">
+                    <div>
+                        <h2>Conteo de billetes y monedas</h2>
+                        <p>Ingresa cuántas unidades tienes de cada denominación.</p>
+                    </div>
+                </div>
+                <div class="cash-split-denominations" id="cashSplitDenominations"></div>
+            </section>
+
+            <section class="cash-split-panel cash-split-settings">
+                <h2>Base y empleados</h2>
+                <label for="cashSplitBase">Efectivo que deseas dejar como base
+                    <input id="cashSplitBase" name="base_deseada" type="number" min="0" step="1" value="0" required>
+                </label>
+                <label for="cashSplitEmployees">Cantidad de empleados entre quienes repartir
+                    <input id="cashSplitEmployees" name="cantidad_empleados" type="number" min="1" step="1" value="1" required>
+                </label>
+                <p>El valor por empleado se redondea hacia abajo al múltiplo de $50. Se priorizan las denominaciones más altas.</p>
+            </section>
+
+            <section class="cash-split-results" id="cashSplitResults" aria-live="polite">
+                <h2>Distribución sugerida</h2>
+                <div class="cash-split-result-grid">
+                    <article><span>Propina por empleado</span><strong id="cashSplitPerEmployee">$0</strong></article>
+                    <article><span>Total entregado a empleados</span><strong id="cashSplitTipsPaid">$0</strong></article>
+                    <article><span>Propina sin repartir, aparte</span><strong id="cashSplitTipsLeft">$0</strong></article>
+                    <article><span>Base asignada</span><strong id="cashSplitBaseActual">$0</strong></article>
+                    <article class="cash-split-owner"><span>Efectivo para el dueño / negocio</span><strong id="cashSplitOwner">$0</strong></article>
+                </div>
+                <p class="cash-split-warning" id="cashSplitWarning" hidden></p>
+                <div class="cash-split-breakdowns">
+                    <section>
+                        <h3>Pago de propina por empleado</h3>
+                        <div id="cashSplitEmployeeDetails"></div>
+                    </section>
+                    <section>
+                        <h3>Billetes y monedas para la base</h3>
+                        <p id="cashSplitBaseDetails"></p>
+                    </section>
+                    <section>
+                        <h3>Propina que queda aparte</h3>
+                        <p id="cashSplitTipsDetails"></p>
+                        <small id="cashSplitTipsPending"></small>
+                    </section>
+                    <section>
+                        <h3>Denominaciones físicas restantes</h3>
+                        <p id="cashSplitOwnerDetails"></p>
+                        <small>El valor para el negocio descuenta cualquier propina pendiente, aunque no se pueda separar físicamente.</small>
+                    </section>
+                </div>
+            </section>
+
+            <p class="cash-split-message" id="cashSplitMessage" role="status"></p>
+            <div class="cash-split-submit">
+                <button class="cash-split-save" id="cashSplitSave" type="submit">Guardar distribución</button>
+            </div>
+        </form>
+    </main>
+    <script src="./static/js/api-config.js?v=3"></script>
+    <script src="./static/js/repartir-efectivo.js?v=1"></script>
+</body>
+</html>

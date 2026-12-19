@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import text
@@ -295,7 +296,7 @@ class MovimientoService:
 
         # Verificar que el usuario objetivo realmente exista en PostgreSQL
         check = await self.db.execute(text("""
-            SELECT m.id, m.total, m.estado, m.id_caja
+            SELECT m.id, m.total, m.propina, m.metodo, m.estado, m.id_caja
             FROM movimiento m
             WHERE m.id = :id;
         """), {"id": target_movimiento_id})
@@ -325,12 +326,38 @@ class MovimientoService:
                     detail="Solo se pueden reactivar movimientos anulados de una caja abierta.",
                 )
 
-        if movimiento_update.metodo is not None:
+        if movimiento_update.propina is not None:
+            if movimiento_update.metodo is None or movimiento_update.pagos is None:
+                await self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Al editar una propina debe enviar el método y el nuevo desglose del pago.",
+                )
+            calculated_total = (
+                Decimal(str(existing_movement["total"] or 0))
+                + Decimal(str(movimiento_update.propina))
+                - Decimal(str(existing_movement["propina"] or 0))
+            )
+            if calculated_total < 0:
+                await self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="El total no puede quedar en negativo al cambiar la propina.",
+                )
+            if movimiento_update.total is not None and Decimal(str(movimiento_update.total)) != calculated_total:
+                await self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="El total debe ajustarse exactamente según el cambio de propina.",
+                )
+            movimiento_update.total = calculated_total
+
+        if movimiento_update.metodo is not None or movimiento_update.propina is not None:
             if existing_movement["estado"] is False or existing_movement["id_caja"] is None:
                 await self.db.rollback()
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Solo se puede cambiar el método de pago de movimientos activos en una caja abierta.",
+                    detail="Solo se puede cambiar la propina o el método de pago de movimientos activos en una caja abierta.",
                 )
             caja_result = await self.db.execute(
                 text("SELECT estado FROM caja WHERE id = :id FOR UPDATE;"),
@@ -341,7 +368,7 @@ class MovimientoService:
                 await self.db.rollback()
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Solo se puede cambiar el método de pago de movimientos activos en una caja abierta.",
+                    detail="Solo se puede cambiar la propina o el método de pago de movimientos activos en una caja abierta.",
                 )
 
         # Construcción dinámica de la sentencia UPDATE con SQL Puro

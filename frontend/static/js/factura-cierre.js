@@ -16,6 +16,47 @@ function receiptNumber(value) {
 	return Number.isFinite(amount) ? amount : 0;
 }
 
+function receiptDenominations(value) {
+	const denominations = value && typeof value === "object" ? value : {};
+	const entries = Object.entries(denominations)
+		.map(([denomination, count]) => [Number(denomination), Number(count)])
+		.filter(([denomination, count]) => denomination > 0 && count > 0)
+		.sort((first, second) => second[0] - first[0])
+		.map(([denomination, count]) => `${receiptMoney(denomination)} × ${count}`);
+	return entries.length ? entries.join(" · ") : "No asignado";
+}
+
+function renderCashSplit(split) {
+	const link = document.getElementById("receiptCashSplit");
+	link.href = `/repartir-efectivo?id=${encodeURIComponent(split.caja_id)}`;
+	link.hidden = false;
+	if (!split.guardado) return;
+
+	document.getElementById("receiptSplitCashCount").textContent = receiptMoney(split.efectivo_contado);
+	document.getElementById("receiptSplitPerEmployee").textContent =
+		`${receiptMoney(split.propina_por_empleado)} × ${split.cantidad_empleados}`;
+	document.getElementById("receiptSplitTipsPaid").textContent = receiptMoney(split.propinas_repartidas);
+	document.getElementById("receiptSplitTipsLeft").textContent = receiptMoney(split.propinas_sin_repartir);
+	document.getElementById("receiptSplitBase").textContent =
+		`${receiptMoney(split.base_deseada)} / ${receiptMoney(split.base_asignada)}`;
+	document.getElementById("receiptSplitOwner").textContent = receiptMoney(split.efectivo_negocio);
+	document.getElementById("receiptSplitEmployeeDetails").textContent =
+		(split.pagos_empleados || [])
+			.map(payment => `Empleado ${payment.empleado}: ${receiptMoney(payment.monto)} (${receiptDenominations(payment.denominaciones)})`)
+			.join(" · ");
+	document.getElementById("receiptSplitBaseDetails").textContent =
+		`Base: ${receiptDenominations(split.base_denominaciones)}`;
+	document.getElementById("receiptSplitTipsDetails").textContent =
+		`Propina sin repartir separada: ${receiptDenominations(split.propinas_denominaciones)}`;
+	document.getElementById("receiptSplitTipsPending").textContent =
+		Number(split.propina_pendiente_efectivo) > 0
+			? `${receiptMoney(split.propina_pendiente_efectivo)} no se pudo separar en denominaciones y se descuenta del efectivo para el negocio.`
+			: "La propina no repartida cuenta con efectivo reservado.";
+	document.getElementById("receiptSplitOwnerDetails").textContent =
+		`Billetes y monedas sin asignar: ${receiptDenominations(split.efectivo_negocio_denominaciones)}`;
+	document.getElementById("receiptCashSplitSummary").hidden = false;
+}
+
 function receiptHeaders() {
 	return {
 		"Content-Type": "application/json",
@@ -70,13 +111,14 @@ function companyDetail(value) {
 	return text;
 }
 
-function renderReceipt(report, companies) {
+function renderReceipt(report, companies, cashSplit) {
 	const company = Array.isArray(companies) ? companies[0] : null;
 	const box = report.caja;
 	const opening = receiptNumber(box.balance_inicial);
 	const cashSales = receiptNumber(report.venta_efectivo);
 	const cardSales = receiptNumber(report.venta_tarjeta);
 	const transferSales = receiptNumber(report.venta_transferencia);
+	const rappiSales = receiptNumber(report.venta_rappi);
 	const netSales = receiptNumber(report.ventas);
 	const domicilios = receiptNumber(report.domicilios);
 	const tips = receiptNumber(report.propinas);
@@ -125,6 +167,7 @@ function renderReceipt(report, companies) {
 	document.getElementById("receiptCashSales").textContent = receiptMoney(cashSales);
 	document.getElementById("receiptCardSales").textContent = receiptMoney(cardSales);
 	document.getElementById("receiptTransferSales").textContent = receiptMoney(transferSales);
+	document.getElementById("receiptRappiSales").textContent = receiptMoney(rappiSales);
 	document.getElementById("receiptSales").textContent = receiptMoney(netSales);
 	document.getElementById("receiptTips").textContent = receiptMoney(tips);
 	document.getElementById("receiptDomicilios").textContent = report.domicilios === null
@@ -137,8 +180,9 @@ function renderReceipt(report, companies) {
 	document.getElementById("receiptCalcCashSales").textContent = receiptMoney(cashSales);
 	document.getElementById("receiptCalcCardSales").textContent = receiptMoney(cardSales);
 	document.getElementById("receiptCalcTransferSales").textContent = receiptMoney(transferSales);
+	document.getElementById("receiptCalcRappiSales").textContent = receiptMoney(rappiSales);
 	document.getElementById("receiptSalesSumFormula").textContent =
-		`${receiptMoney(cashSales)} + ${receiptMoney(cardSales)} + ${receiptMoney(transferSales)} = ${receiptMoney(cashSales + cardSales + transferSales)}`;
+		`${receiptMoney(cashSales)} + ${receiptMoney(cardSales)} + ${receiptMoney(transferSales)} + ${receiptMoney(rappiSales)} = ${receiptMoney(cashSales + cardSales + transferSales + rappiSales)}`;
 	document.getElementById("receiptCalcDomicilios").textContent =
 		report.domicilios === null ? "No registrado" : receiptMoney(domicilios);
 	document.getElementById("receiptCalcDiscounts").textContent =
@@ -184,6 +228,7 @@ function renderReceipt(report, companies) {
 	document.getElementById("receipt").hidden = false;
 	document.getElementById("receiptStatus").hidden = true;
 	document.getElementById("printReceipt").disabled = false;
+	renderCashSplit(cashSplit);
 }
 
 async function loadReceipt() {
@@ -197,11 +242,12 @@ async function loadReceipt() {
 		return;
 	}
 	try {
-		const [report, companies] = await Promise.all([
+		const [report, companies, cashSplit] = await Promise.all([
 			receiptRequest(`/cajas/${encodeURIComponent(cajaId)}/comprobante`),
-			receiptRequest("/empresas/")
+			receiptRequest("/empresas/"),
+			receiptRequest(`/cajas/${encodeURIComponent(cajaId)}/reparto-efectivo`)
 		]);
-		renderReceipt(report, companies);
+		renderReceipt(report, companies, cashSplit);
 	} catch (error) {
 		document.getElementById("receiptStatus").textContent = error instanceof Error
 			? error.message

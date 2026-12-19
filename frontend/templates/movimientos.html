@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="./static/css/base/variables.css">
     <link rel="stylesheet" href="./static/css/base/global.css">
     <link rel="stylesheet" href="./static/css/modules/dashboard.css?v=7">
-    <link rel="stylesheet" href="./static/css/modules/movimientos.css?v=7">
+    <link rel="stylesheet" href="./static/css/modules/movimientos.css?v=8">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
@@ -48,6 +48,7 @@
                         <option value="Efectivo">Efectivo</option>
                         <option value="Transferencia">Transferencia</option>
                         <option value="Tarjeta">Tarjeta</option>
+                        <option value="Rappi">Rappi</option>
                         <option value="Mixto">Mixto</option>
                     </select>
                 </label>
@@ -123,12 +124,14 @@
                 <option value="Efectivo">Efectivo</option>
                 <option value="Transferencia">Transferencia</option>
                 <option value="Tarjeta">Tarjeta</option>
+                <option value="Rappi">Rappi</option>
                 <option value="Mixto">Mixto</option>
             </select>
             <div class="mov-pago-mixto" id="pagoMixtoModal" hidden>
                 <label>Efectivo<input type="number" id="pagoMixtoModalEfectivo" min="0" step="0.01" value="0"></label>
                 <label>Transferencia<input type="number" id="pagoMixtoModalTransferencia" min="0" step="0.01" value="0"></label>
                 <label>Tarjeta<input type="number" id="pagoMixtoModalTarjeta" min="0" step="0.01" value="0"></label>
+                <label>Rappi<input type="number" id="pagoMixtoModalRappi" min="0" step="0.01" value="0"></label>
             </div>
             <p class="mov-pago-feedback" id="pagoMixtoMensaje" role="status"></p>
             <p class="mov-pago-error" id="metodoPagoError" role="alert" hidden></p>
@@ -139,9 +142,33 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="propinaModal" hidden>
+        <div class="confirm-modal metodo-pago-modal">
+            <h2 id="propinaModalTitle">Editar propina</h2>
+            <p>Solo puedes cambiarla mientras la caja asociada siga abierta. El total y el pago se ajustarán con la diferencia.</p>
+            <label for="propinaNueva">Propina
+                <input id="propinaNueva" type="number" min="0" step="1" value="0">
+            </label>
+            <label for="propinaMetodoAjuste" id="propinaMetodoAjusteLabel" hidden>Método al que aplicar la diferencia
+                <select id="propinaMetodoAjuste">
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Tarjeta">Tarjeta</option>
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Rappi">Rappi</option>
+                </select>
+            </label>
+            <p class="mov-pago-error" id="propinaError" role="alert" hidden></p>
+            <div class="confirm-actions">
+                <button class="btn-secondary" id="cancelarPropina" type="button">Cancelar</button>
+                <button class="btn-secondary" id="quitarPropina" type="button">Sin propina</button>
+                <button class="btn-primary" id="guardarPropina" type="button">Guardar</button>
+            </div>
+        </div>
+    </div>
+
     <script src="./static/js/api-config.js?v=1"></script>
     <script src="./static/js/permissions.js?v=4"></script>
     <script src="./static/js/menu.js?v=17"></script>
-    <script src="./static/js/movimientos.js?v=9"></script>
+    <script src="./static/js/movimientos.js?v=11"></script>
 </body>
 </html>

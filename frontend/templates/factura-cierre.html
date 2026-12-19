@@ -6,12 +6,13 @@
     <title>Comprobante de cierre de caja | Cabaña</title>
     <link rel="stylesheet" href="./static/css/base/variables.css">
     <link rel="stylesheet" href="./static/css/base/global.css">
-    <link rel="stylesheet" href="./static/css/modules/factura-cierre.css?v=4">
+    <link rel="stylesheet" href="./static/css/modules/factura-cierre.css?v=5">
 </head>
 <body>
     <main class="receipt-page">
         <nav class="receipt-actions" aria-label="Acciones del comprobante">
             <a class="receipt-back" href="/caja">Volver a caja</a>
+            <a class="receipt-cash-split" id="receiptCashSplit" href="#" hidden>Repartir efectivo</a>
             <button class="receipt-print" id="printReceipt" type="button" disabled>Imprimir / Guardar PDF</button>
         </nav>
 
@@ -38,11 +39,12 @@
                 <div class="receipt-line"><span>VENTA EFECTIVO</span><strong id="receiptCashSales"></strong></div>
                 <div class="receipt-line"><span>VENTA TARJETA</span><strong id="receiptCardSales"></strong></div>
                 <div class="receipt-line"><span>VENTA TRANSFERENCIA</span><strong id="receiptTransferSales"></strong></div>
-                <div class="receipt-line"><span>PROPINA CONTADO</span><strong id="receiptTips"></strong></div>
+                <div class="receipt-line"><span>VENTA RAPPI</span><strong id="receiptRappiSales"></strong></div>
+                <div class="receipt-line"><span>PROPINA TOTAL REGISTRADA</span><strong id="receiptTips"></strong></div>
                 <div class="receipt-line"><span>DOMICILIOS</span><strong id="receiptDomicilios"></strong></div>
                 <div class="receipt-line"><span>TOTAL DESCUENTO</span><strong id="receiptDiscounts"></strong></div>
                 <div class="receipt-line"><span>TOTAL GASTOS</span><strong id="receiptExpenses"></strong></div>
-                <div class="receipt-line receipt-total"><span>VALOR CIERRE / BALANCE FINAL</span><strong id="receiptBalance"></strong></div>
+                <div class="receipt-line receipt-total"><span>BALANCE FINAL CONTABLE</span><strong id="receiptBalance"></strong></div>
             </section>
 
             <section class="receipt-calculation" aria-label="Detalle de cálculos">
@@ -53,6 +55,7 @@
                     <div class="receipt-line"><span>Efectivo</span><strong id="receiptCalcCashSales"></strong></div>
                     <div class="receipt-line"><span>Tarjeta</span><strong id="receiptCalcCardSales"></strong></div>
                     <div class="receipt-line"><span>Transferencia</span><strong id="receiptCalcTransferSales"></strong></div>
+                    <div class="receipt-line"><span>Rappi</span><strong id="receiptCalcRappiSales"></strong></div>
                     <p class="receipt-formula"><strong>Suma:</strong> <span id="receiptSalesSumFormula"></span></p>
                 </div>
 
@@ -88,6 +91,21 @@
                 </div>
             </section>
 
+            <section class="receipt-calculation receipt-cash-split" id="receiptCashSplitSummary" aria-label="Reparto de efectivo" hidden>
+                <h3>REPARTO REGISTRADO DE EFECTIVO</h3>
+                <div class="receipt-line"><span>Efectivo contado</span><strong id="receiptSplitCashCount"></strong></div>
+                <div class="receipt-line"><span>Propina por empleado</span><strong id="receiptSplitPerEmployee"></strong></div>
+                <div class="receipt-line"><span>Total entregado a empleados</span><strong id="receiptSplitTipsPaid"></strong></div>
+                <div class="receipt-line"><span>Propina sin repartir (aparte)</span><strong id="receiptSplitTipsLeft"></strong></div>
+                <div class="receipt-line"><span>Base solicitada / asignada</span><strong id="receiptSplitBase"></strong></div>
+                <div class="receipt-line receipt-total"><span>EFECTIVO PARA EL DUEÑO / NEGOCIO</span><strong id="receiptSplitOwner"></strong></div>
+                <p class="receipt-formula" id="receiptSplitEmployeeDetails"></p>
+                <p class="receipt-formula" id="receiptSplitBaseDetails"></p>
+                <p class="receipt-formula" id="receiptSplitTipsDetails"></p>
+                <p class="receipt-note" id="receiptSplitTipsPending"></p>
+                <p class="receipt-formula" id="receiptSplitOwnerDetails"></p>
+            </section>
+
             <section class="receipt-notes" aria-label="Notas del cierre">
                 <h3>NOTAS DEL CIERRE</h3>
                 <p id="receiptNotes">Sin notas registradas.</p>
@@ -100,7 +118,7 @@
 
         </article>
     </main>
-    <script src="./static/js/api-config.js?v=2"></script>
-    <script src="./static/js/factura-cierre.js?v=5"></script>
+    <script src="./static/js/api-config.js?v=3"></script>
+    <script src="./static/js/factura-cierre.js?v=7"></script>
 </body>
 </html>

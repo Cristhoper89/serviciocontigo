@@ -107,6 +107,7 @@ class CajasComprobanteResponse(BaseModel):
     venta_efectivo: Decimal
     venta_tarjeta: Decimal
     venta_transferencia: Decimal
+    venta_rappi: Decimal
     propinas: Decimal
     domicilios: Optional[Decimal]
     gastos: Decimal
@@ -115,3 +116,31 @@ class CajasComprobanteResponse(BaseModel):
     factura_inicial: Optional[int]
     factura_final: Optional[int]
     usuario_cierre: Optional[CajasComprobanteUsuario]
+
+
+class CajaRepartoEfectivoRequest(BaseModel):
+    cantidades: dict[str, int]
+    base_deseada: int = Field(..., ge=0)
+    cantidad_empleados: int = Field(..., ge=1)
+
+
+class CajaRepartoEfectivoResponse(BaseModel):
+    caja_id: int
+    guardado: bool
+    propinas_total: Decimal
+    conteo: Optional[dict[str, int]] = None
+    efectivo_contado: Optional[int] = None
+    base_deseada: Optional[int] = None
+    base_asignada: Optional[int] = None
+    base_faltante: Optional[int] = None
+    base_denominaciones: Optional[dict[str, int]] = None
+    cantidad_empleados: Optional[int] = None
+    propina_por_empleado: Optional[int] = None
+    propinas_repartidas: Optional[int] = None
+    propinas_sin_repartir: Optional[Decimal] = None
+    pagos_empleados: Optional[list[dict[str, Any]]] = None
+    propinas_denominaciones: Optional[dict[str, int]] = None
+    propina_pendiente_efectivo: Optional[Decimal] = None
+    efectivo_negocio: Optional[Decimal] = None
+    efectivo_negocio_denominaciones: Optional[dict[str, int]] = None
+    fecha_actualizacion: Optional[datetime] = None

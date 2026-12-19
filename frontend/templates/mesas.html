@@ -443,6 +443,7 @@
                             <option value="Efectivo">Efectivo</option>
                             <option value="Transferencia">Transferencia</option>
                             <option value="Tarjeta">Tarjeta</option>
+                            <option value="Rappi">Rappi</option>
                             <option value="Mixto">Mixto</option>
                         </select>
                     </div>
@@ -460,6 +461,10 @@
                         <label>
                             <span>Tarjeta</span>
                             <input type="number" id="pagoMixtoTarjeta" min="0" step="0.01" value="0">
+                        </label>
+                        <label>
+                            <span>Rappi</span>
+                            <input type="number" id="pagoMixtoRappi" min="0" step="0.01" value="0">
                         </label>
                         <small id="pagoMixtoEstado" role="status"></small>
                     </div>
@@ -751,7 +756,7 @@
 </div>
 
 <script src="./static/js/api-config.js?v=1"></script>
-<script src="./static/js/mesas.js?v=20"></script>
+<script src="./static/js/mesas.js?v=21"></script>
 
 
 <script>

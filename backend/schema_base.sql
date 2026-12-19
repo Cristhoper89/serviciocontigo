@@ -14,7 +14,8 @@ CREATE TYPE public.estado_caja_mesa AS ENUM (
 CREATE TYPE public.metodo_pago AS ENUM (
     'Efectivo',
     'Transferencia',
-    'Tarjeta'
+    'Tarjeta',
+    'Rappi'
 );
 
 CREATE TYPE public.tipo_accion AS ENUM (
@@ -37,6 +38,7 @@ CREATE TYPE public.tipo_pago AS ENUM (
     'Efectivo',
     'Transferencia',
     'Tarjeta',
+    'Rappi',
     'Mixto'
 );
 
@@ -61,6 +63,28 @@ CREATE TABLE public.caja (
     efectivo_contado numeric(12,2),
     diferencia_caja numeric(12,2),
     notas_cierre character varying(500)
+);
+
+CREATE TABLE public.caja_reparto_efectivo (
+    caja_id integer NOT NULL,
+    conteo jsonb NOT NULL,
+    base_deseada integer NOT NULL,
+    cantidad_empleados integer NOT NULL,
+    propinas_total numeric(12,2) NOT NULL,
+    efectivo_contado bigint NOT NULL,
+    base_asignada bigint NOT NULL,
+    base_faltante bigint NOT NULL,
+    propina_por_empleado bigint NOT NULL,
+    propinas_repartidas bigint NOT NULL,
+    propinas_sin_repartir numeric(12,2) NOT NULL,
+    pagos_empleados jsonb NOT NULL,
+    base_denominaciones jsonb NOT NULL,
+    propinas_denominaciones jsonb NOT NULL,
+    propina_pendiente_efectivo numeric(12,2) NOT NULL,
+    efectivo_negocio numeric(12,2) NOT NULL,
+    efectivo_negocio_denominaciones jsonb NOT NULL,
+    fecha_actualizacion timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    actualizado_por uuid
 );
 
 CREATE SEQUENCE public.caja_id_caja_seq
@@ -451,6 +475,9 @@ ALTER TABLE ONLY public.barra
 ALTER TABLE ONLY public.caja
     ADD CONSTRAINT caja_pkey PRIMARY KEY (id);
 
+ALTER TABLE ONLY public.caja_reparto_efectivo
+    ADD CONSTRAINT caja_reparto_efectivo_pkey PRIMARY KEY (caja_id);
+
 ALTER TABLE ONLY public.categorias
     ADD CONSTRAINT categorias_pkey PRIMARY KEY (id);
 
@@ -607,6 +634,12 @@ ALTER TABLE ONLY public.movimiento
 ALTER TABLE ONLY public.movimiento
     ADD CONSTRAINT movimiento_id_mesero_fkey FOREIGN KEY (id_mesero) REFERENCES public.users(id) NOT VALID;
 
+ALTER TABLE ONLY public.caja_reparto_efectivo
+    ADD CONSTRAINT caja_reparto_efectivo_caja_id_fkey FOREIGN KEY (caja_id) REFERENCES public.caja(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.caja_reparto_efectivo
+    ADD CONSTRAINT caja_reparto_efectivo_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES public.users(id) ON DELETE SET NULL;
+
 ALTER TABLE ONLY public.producto_grupo_opcion
     ADD CONSTRAINT producto_grupo_opcion_id_grupo_opcion_fkey FOREIGN KEY (id_grupo_opcion) REFERENCES public.grupo_opcion(id) ON DELETE CASCADE;
 
@@ -618,4 +651,10 @@ ALTER TABLE ONLY public.productos
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE RESTRICT;
+
+ALTER TABLE ONLY public.caja_reparto_efectivo
+    ADD CONSTRAINT caja_reparto_efectivo_base_deseada_check CHECK (base_deseada >= 0);
+
+ALTER TABLE ONLY public.caja_reparto_efectivo
+    ADD CONSTRAINT caja_reparto_efectivo_cantidad_empleados_check CHECK (cantidad_empleados > 0);
 COMMIT;
