@@ -260,6 +260,11 @@ document.head.appendChild(receiptPrintPageStyle);
 
 document.getElementById("printReceipt").addEventListener("click", () => {
 	const receipt = document.getElementById("receipt");
+	const details = receipt.querySelectorAll("details");
+	details.forEach(detail => {
+		detail.dataset.printOpen = detail.open ? "1" : "0";
+		detail.open = true;
+	});
 	receipt.classList.add("receipt-print-measure");
 	const contentHeightMm = receipt.getBoundingClientRect().height * 25.4 / 96;
 	receipt.classList.remove("receipt-print-measure");
@@ -271,6 +276,10 @@ document.getElementById("printReceipt").addEventListener("click", () => {
 
 window.addEventListener("afterprint", () => {
 	receiptPrintPageStyle.textContent = "";
+	document.querySelectorAll("#receipt details").forEach(detail => {
+		detail.open = detail.dataset.printOpen === "1";
+		delete detail.dataset.printOpen;
+	});
 });
 
 loadReceipt();

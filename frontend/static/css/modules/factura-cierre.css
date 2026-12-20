@@ -40,6 +40,10 @@ body{min-height:100vh;overflow-x:hidden;background:#f0ede8;color:#29231d}
 .receipt-notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .receipt-cash-split[hidden]{display:none}
 .receipt-cash-split>p{margin:6px 0;font-size:10px;overflow-wrap:anywhere}
+.receipt-details{border-bottom:1px dashed #81796f}
+.receipt-details summary{padding:12px 0;cursor:pointer;text-align:center;font-size:11px;font-weight:700;list-style-position:inside}
+.receipt-details[open] summary{border-bottom:1px dashed #81796f}
+.receipt-details .receipt-calculation{border-bottom:0}
 @media(max-width:520px){.receipt-page{padding:12px}.receipt{padding:22px 18px}.receipt-actions a,.receipt-actions button{padding:9px 10px;font-size:11px}}
 @media print{
 	@page{margin:4mm}

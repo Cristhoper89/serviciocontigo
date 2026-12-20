@@ -6,7 +6,7 @@
     <title>Comprobante de cierre de caja | Cabaña</title>
     <link rel="stylesheet" href="./static/css/base/variables.css">
     <link rel="stylesheet" href="./static/css/base/global.css">
-    <link rel="stylesheet" href="./static/css/modules/factura-cierre.css?v=6">
+    <link rel="stylesheet" href="./static/css/modules/factura-cierre.css?v=7">
 </head>
 <body>
     <main class="receipt-page">
@@ -47,9 +47,9 @@
                 <div class="receipt-line receipt-total"><span>BALANCE FINAL CONTABLE</span><strong id="receiptBalance"></strong></div>
             </section>
 
-            <section class="receipt-calculation" aria-label="Detalle de cálculos">
-                <h3>DESGLOSE DE LOS CÁLCULOS</h3>
-
+            <details class="receipt-details">
+                <summary>DESGLOSE DE LOS CÁLCULOS</summary>
+                <section class="receipt-calculation" aria-label="Detalle de cálculos">
                 <div class="receipt-calculation-group">
                     <h4>1. Ventas por método de pago</h4>
                     <div class="receipt-line"><span>Efectivo</span><strong id="receiptCalcCashSales"></strong></div>
@@ -89,10 +89,12 @@
                     <div class="receipt-line"><span>Diferencia de caja</span><strong id="receiptCashDifference"></strong></div>
                     <div class="receipt-note" id="receiptDifferenceStatus"></div>
                 </div>
-            </section>
+                </section>
+            </details>
 
-            <section class="receipt-calculation receipt-cash-split" id="receiptCashSplitSummary" aria-label="Reparto de efectivo" hidden>
-                <h3>REPARTO REGISTRADO DE EFECTIVO</h3>
+            <details class="receipt-details receipt-cash-split" id="receiptCashSplitSummary" aria-label="Reparto de efectivo" hidden>
+                <summary>REPARTO REGISTRADO DE EFECTIVO</summary>
+                <section class="receipt-calculation">
                 <div class="receipt-line"><span>Efectivo contado</span><strong id="receiptSplitCashCount"></strong></div>
                 <div class="receipt-line"><span>Propina por empleado</span><strong id="receiptSplitPerEmployee"></strong></div>
                 <div class="receipt-line"><span>Total entregado a empleados</span><strong id="receiptSplitTipsPaid"></strong></div>
@@ -104,7 +106,8 @@
                 <p class="receipt-formula" id="receiptSplitTipsDetails"></p>
                 <p class="receipt-note" id="receiptSplitTipsPending"></p>
                 <p class="receipt-formula" id="receiptSplitOwnerDetails"></p>
-            </section>
+                </section>
+            </details>
 
             <section class="receipt-notes" aria-label="Notas del cierre">
                 <h3>NOTAS DEL CIERRE</h3>
@@ -119,6 +122,6 @@
         </article>
     </main>
     <script src="./static/js/api-config.js?v=3"></script>
-    <script src="./static/js/factura-cierre.js?v=7"></script>
+    <script src="./static/js/factura-cierre.js?v=8"></script>
 </body>
 </html>
