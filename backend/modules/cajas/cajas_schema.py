@@ -122,6 +122,7 @@ class CajaRepartoEfectivoRequest(BaseModel):
     cantidades: dict[str, int]
     base_deseada: int = Field(..., ge=0)
     cantidad_empleados: int = Field(..., ge=1)
+    empleados: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class CajaRepartoEfectivoResponse(BaseModel):

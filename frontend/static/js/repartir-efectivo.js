@@ -3,6 +3,7 @@ const CASH_SPLIT_DENOMINATIONS = [100000, 50000, 20000, 10000, 5000, 2000, 1000,
 let cashSplitCajaId = null;
 let cashSplitTipsTotal = 0;
 let cashSplitSaving = false;
+let cashSplitEmployeesData = [];
 
 function cashSplitMoney(value) {
 	return new Intl.NumberFormat("es-CO", {
@@ -112,6 +113,42 @@ function cashSplitTakeUpTo(amount, counts) {
 	return {};
 }
 
+function cashSplitTakeBaseLow(amount, counts) {
+	let target = Math.min(Math.max(0, Math.floor(amount)), cashSplitValue(counts));
+	target -= target % 50;
+	const ascending = [...CASH_SPLIT_DENOMINATIONS].reverse();
+	const memo = new Map();
+
+	function find(index, remaining) {
+		if (remaining === 0) return Array(ascending.length - index).fill(0);
+		if (index === ascending.length) return null;
+		const key = `${index}:${remaining}`;
+		if (memo.has(key)) return memo.get(key);
+		const denomination = ascending[index];
+		const maximum = Math.min(counts[String(denomination)] || 0, Math.floor(remaining / denomination));
+		for (let quantity = maximum; quantity >= 0; quantity -= 1) {
+			const rest = find(index + 1, remaining - quantity * denomination);
+			if (rest !== null) {
+				const result = [quantity, ...rest];
+				memo.set(key, result);
+				return result;
+			}
+		}
+		memo.set(key, null);
+		return null;
+	}
+
+	for (let objective = target; objective >= 0; objective -= 50) {
+		const result = find(0, objective);
+		if (result !== null) {
+			return Object.fromEntries(ascending
+				.map((denomination, index) => [String(denomination), result[index]])
+				.filter(([, count]) => count > 0));
+		}
+	}
+	return {};
+}
+
 function cashSplitPlan(counts, baseWanted, employees) {
 	const available = {...counts};
 	const totalCash = cashSplitValue(available);
@@ -153,7 +190,7 @@ function cashSplitPlan(counts, baseWanted, employees) {
 	});
 	const reservedTips = cashSplitValue(tipsBreakdown);
 	const baseTarget = Math.min(baseWanted, cashSplitValue(available));
-	const baseBreakdown = cashSplitTakeUpTo(baseTarget, available);
+	const baseBreakdown = cashSplitTakeBaseLow(baseTarget, available);
 	Object.entries(baseBreakdown).forEach(([denomination, count]) => {
 		available[denomination] -= count;
 	});
@@ -183,6 +220,40 @@ function cashSplitBreakdownText(counts) {
 	return entries.length ? entries.join(" · ") : "No hay unidades disponibles.";
 }
 
+function syncCashSplitEmployees() {
+	const employees = Math.max(1, Math.floor(Number(document.getElementById("cashSplitEmployees").value) || 1));
+	document.getElementById("cashSplitEmployees").value = String(employees);
+	while (cashSplitEmployeesData.length < employees) {
+		cashSplitEmployeesData.push({nombre: `Empleado ${cashSplitEmployeesData.length + 1}`, sueldo: 0});
+	}
+	cashSplitEmployeesData.length = employees;
+
+	document.getElementById("cashSplitEmployeesData").innerHTML = cashSplitEmployeesData.map((employee, index) => `
+		<div class="cash-split-employee-field">
+			<label>Nombre
+				<input type="text" maxlength="100" data-employee-name="${index}" value="${String(employee.nombre).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}">
+			</label>
+			<label>Sueldo
+				<input type="number" min="0" step="1" inputmode="numeric" data-employee-salary="${index}" value="${employee.sueldo || 0}">
+			</label>
+		</div>
+	`).join("");
+
+	document.querySelectorAll("[data-employee-name]").forEach(input => {
+		input.addEventListener("input", () => {
+			cashSplitEmployeesData[Number(input.dataset.employeeName)].nombre = input.value.trim();
+			updateCashSplitPreview();
+		});
+	});
+	document.querySelectorAll("[data-employee-salary]").forEach(input => {
+		input.addEventListener("input", () => {
+			cashSplitEmployeesData[Number(input.dataset.employeeSalary)].sueldo =
+				Math.max(0, Math.floor(Number(input.value) || 0));
+			updateCashSplitPreview();
+		});
+	});
+}
+
 function updateCashSplitPreview() {
 	const counts = cashSplitCounts();
 	const base = Math.max(0, Math.floor(Number(document.getElementById("cashSplitBase").value) || 0));
@@ -198,7 +269,7 @@ function updateCashSplitPreview() {
 	document.getElementById("cashSplitOwner").textContent = cashSplitMoney(plan.ownerCash);
 	document.getElementById("cashSplitEmployeeDetails").innerHTML = plan.employeePayments.map(payment => `
 		<div class="cash-split-employee">
-			<span>Empleado ${payment.employee}: ${cashSplitMoney(payment.monto)}</span>
+			<span>${cashSplitEmployeesData[payment.employee - 1]?.nombre || `Empleado ${payment.employee}`}: ${cashSplitMoney(payment.monto)}<small>Sueldo: ${cashSplitMoney(cashSplitEmployeesData[payment.employee - 1]?.sueldo || 0)}</small></span>
 			<span>${cashSplitBreakdownText(payment.denominaciones)}</span>
 		</div>
 	`).join("");
@@ -229,6 +300,13 @@ function fillCashSplitForm(data) {
 		document.getElementById("cashSplitBase").value = String(data.base_deseada || 0);
 		document.getElementById("cashSplitEmployees").value = String(data.cantidad_empleados || 1);
 	}
+	const savedEmployees = Array.isArray(data.pagos_empleados) ? data.pagos_empleados : [];
+	const employees = Math.max(1, Number(document.getElementById("cashSplitEmployees").value) || 1);
+	cashSplitEmployeesData = Array.from({length: employees}, (_, index) => ({
+		nombre: String(savedEmployees[index]?.nombre || `Empleado ${index + 1}`),
+		sueldo: Math.max(0, Number(savedEmployees[index]?.sueldo) || 0)
+	}));
+	syncCashSplitEmployees();
 	document.getElementById("cashSplitTips").textContent = cashSplitMoney(cashSplitTipsTotal);
 	updateCashSplitPreview();
 	document.getElementById("cashSplitForm").hidden = false;
@@ -282,7 +360,8 @@ async function saveCashSplit(event) {
 			body: JSON.stringify({
 				cantidades: counts,
 				base_deseada: baseWanted,
-				cantidad_empleados: employees
+				cantidad_empleados: employees,
+				empleados: cashSplitEmployeesData
 			})
 		});
 		cashSplitTipsTotal = Number(data.propinas_total) || 0;
@@ -300,7 +379,10 @@ async function saveCashSplit(event) {
 }
 
 document.getElementById("cashSplitBase").addEventListener("input", updateCashSplitPreview);
-document.getElementById("cashSplitEmployees").addEventListener("input", updateCashSplitPreview);
+document.getElementById("cashSplitEmployees").addEventListener("input", () => {
+	syncCashSplitEmployees();
+	updateCashSplitPreview();
+});
 document.getElementById("cashSplitForm").addEventListener("submit", saveCashSplit);
 document.getElementById("cashSplitPrint").addEventListener("click", () => window.print());
 

@@ -28,6 +28,10 @@ body{min-height:100vh;overflow-x:hidden;background:#f0ede8;color:#29231d}
 .cash-split-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .cash-split-settings h2,.cash-split-settings>p{grid-column:1/-1}
 .cash-split-settings label{display:grid;gap:7px;color:#62584f;font-size:12px}
+.cash-split-employees{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cash-split-employee-field{display:grid;grid-template-columns:minmax(0,1fr) 140px;align-items:end;gap:8px;padding:10px;border:1px solid #ece7e1;border-radius:7px}
+.cash-split-employee-field label{display:grid;gap:6px;color:#62584f;font-size:12px}
+.cash-split-employee-field input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #c9c1b8;border-radius:6px;background:#fff;color:#29231d;font:inherit}
 .cash-split-results{margin-top:14px}
 .cash-split-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cash-split-result-grid .cash-split-owner{grid-column:1/-1;border-color:#7d5732;background:#f5eee5}
@@ -46,5 +50,5 @@ body{min-height:100vh;overflow-x:hidden;background:#f0ede8;color:#29231d}
 .cash-split-submit{display:flex;justify-content:flex-end;margin-top:12px}
 .cash-split-save{border:0;border-radius:7px;padding:12px 18px;background:#2c241d;color:#fff;font:700 13px Manrope,sans-serif;cursor:pointer}
 .cash-split-save:disabled{opacity:.5;cursor:wait}
-@media(max-width:640px){.cash-split-page{padding:16px}.cash-split-header h1{font-size:24px}.cash-split-denominations,.cash-split-settings,.cash-split-result-grid,.cash-split-breakdowns{grid-template-columns:1fr}.cash-split-result-grid .cash-split-owner{grid-column:auto}.cash-denomination{grid-template-columns:1fr 72px auto}.cash-split-submit .cash-split-save{width:100%}}
+@media(max-width:640px){.cash-split-page{padding:16px}.cash-split-header h1{font-size:24px}.cash-split-denominations,.cash-split-settings,.cash-split-result-grid,.cash-split-breakdowns,.cash-split-employees{grid-template-columns:1fr}.cash-split-result-grid .cash-split-owner{grid-column:auto}.cash-denomination{grid-template-columns:1fr 72px auto}.cash-split-employee-field{grid-template-columns:1fr}.cash-split-submit .cash-split-save{width:100%}}
 @media print{html,body{height:auto;overflow:visible}body{background:#fff}.cash-split-page{max-width:none;padding:0}.cash-split-actions,.cash-split-save,.cash-split-message{display:none!important}.cash-split-panel,.cash-split-results,.cash-split-summary article{box-shadow:none}.cash-split-page{font-size:10px}}

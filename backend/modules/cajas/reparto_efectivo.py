@@ -55,6 +55,39 @@ def _tomar_hasta(monto: int, disponibles: dict[str, int]) -> dict[str, int]:
     return {}
 
 
+def _tomar_hasta_preferir_bajas(monto: int, disponibles: dict[str, int]) -> dict[str, int]:
+    maximo = min(monto, _valor_denominaciones(disponibles))
+    maximo -= maximo % 50
+    bajas = tuple(reversed(DENOMINACIONES_COP))
+    cantidades = tuple(disponibles[str(denominacion)] for denominacion in bajas)
+
+    @lru_cache(maxsize=None)
+    def buscar(indice: int, restante: int) -> tuple[int, ...] | None:
+        if restante == 0:
+            return (0,) * (len(bajas) - indice)
+        if indice == len(bajas):
+            return None
+
+        denominacion = bajas[indice]
+        disponible = cantidades[indice]
+        maximo_cantidad = min(disponible, restante // denominacion)
+        for cantidad in range(maximo_cantidad, -1, -1):
+            resultado = buscar(indice + 1, restante - cantidad * denominacion)
+            if resultado is not None:
+                return (cantidad, *resultado)
+        return None
+
+    for objetivo in range(maximo, -1, -50):
+        resultado = buscar(0, objetivo)
+        if resultado is not None:
+            return {
+                str(denominacion): cantidad
+                for denominacion, cantidad in zip(bajas, resultado)
+                if cantidad
+            }
+    return {}
+
+
 def _valor_denominaciones(cantidades: dict[str, int]) -> int:
     return sum(int(denominacion) * cantidad for denominacion, cantidad in cantidades.items())
 
@@ -114,7 +147,7 @@ def calcular_reparto_efectivo(
     propina_pendiente_efectivo = max(0, propinas_sin_repartir - propina_reservada_efectivo)
 
     base_objetivo = min(base_deseada, _valor_denominaciones(disponibles))
-    base_denominaciones = _tomar_hasta(base_objetivo, disponibles)
+    base_denominaciones = _tomar_hasta_preferir_bajas(base_objetivo, disponibles)
     for denominacion, cantidad in base_denominaciones.items():
         disponibles[denominacion] -= cantidad
     base_asignada = _valor_denominaciones(base_denominaciones)

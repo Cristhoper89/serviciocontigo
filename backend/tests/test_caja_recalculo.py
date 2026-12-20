@@ -209,6 +209,25 @@ class FakeComprobanteSession:
 
 
 class RecalcularCajaTests(unittest.IsolatedAsyncioTestCase):
+    def test_base_prefiere_denominaciones_bajas_disponibles(self):
+        conteo = {
+            "100000": 3,
+            "50000": 10,
+            "20000": 1,
+            "10000": 24,
+            "5000": 1,
+            "2000": 63,
+            "1000": 1,
+            "500": 34,
+            "200": 69,
+            "100": 36,
+            "50": 14,
+        }
+
+        result = calcular_reparto_efectivo(Decimal("0"), conteo, 300000, 1)
+
+        self.assertEqual(result["base_asignada"], 300000)
+        self.assertNotIn("100000", result["base_denominaciones"])
     def test_reparto_usa_denominaciones_altas_y_separa_la_base(self):
         conteo = {
             "50000": 1,

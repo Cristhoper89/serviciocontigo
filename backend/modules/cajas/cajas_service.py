@@ -279,6 +279,12 @@ class CajasService:
             data.base_deseada,
             data.cantidad_empleados,
         )
+        empleados = data.empleados[:data.cantidad_empleados]
+        if empleados:
+            for index, pago in enumerate(reparto["pagos_empleados"]):
+                empleado = empleados[index] if index < len(empleados) else {}
+                pago["nombre"] = str(empleado.get("nombre") or "").strip()
+                pago["sueldo"] = max(0, int(empleado.get("sueldo") or 0))
         params = {
             "caja_id": caja_id,
             "conteo": json.dumps(reparto["conteo"]),
