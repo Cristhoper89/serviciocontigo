@@ -1,4 +1,5 @@
-body{min-height:100vh;background:#f0ede8;color:#29231d}
+html,body{height:auto;overflow-y:auto}
+body{min-height:100vh;overflow-x:hidden;background:#f0ede8;color:#29231d}
 .cash-split-page{max-width:1000px;margin:0 auto;padding:24px}
 .cash-split-actions{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
 .cash-split-actions a,.cash-split-actions button{border:1px solid #8a7967;border-radius:7px;padding:10px 14px;background:#fff;color:#29231d;font:600 13px Manrope,sans-serif;text-decoration:none;cursor:pointer}
@@ -46,4 +47,4 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 .cash-split-save{border:0;border-radius:7px;padding:12px 18px;background:#2c241d;color:#fff;font:700 13px Manrope,sans-serif;cursor:pointer}
 .cash-split-save:disabled{opacity:.5;cursor:wait}
 @media(max-width:640px){.cash-split-page{padding:16px}.cash-split-header h1{font-size:24px}.cash-split-denominations,.cash-split-settings,.cash-split-result-grid,.cash-split-breakdowns{grid-template-columns:1fr}.cash-split-result-grid .cash-split-owner{grid-column:auto}.cash-denomination{grid-template-columns:1fr 72px auto}.cash-split-submit .cash-split-save{width:100%}}
-@media print{body{background:#fff}.cash-split-page{max-width:none;padding:0}.cash-split-actions,.cash-split-save,.cash-split-message{display:none!important}.cash-split-panel,.cash-split-results,.cash-split-summary article{box-shadow:none}.cash-split-page{font-size:10px}}
+@media print{html,body{height:auto;overflow:visible}body{background:#fff}.cash-split-page{max-width:none;padding:0}.cash-split-actions,.cash-split-save,.cash-split-message{display:none!important}.cash-split-panel,.cash-split-results,.cash-split-summary article{box-shadow:none}.cash-split-page{font-size:10px}}

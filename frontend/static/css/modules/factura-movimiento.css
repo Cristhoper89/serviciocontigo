@@ -1,4 +1,5 @@
-body{min-height:100vh;background:#f0ede8;color:#29231d}
+html,body{height:auto;overflow-y:auto}
+body{min-height:100vh;overflow-x:hidden;background:#f0ede8;color:#29231d}
 .receipt-page{max-width:760px;margin:0 auto;padding:24px}
 .receipt-actions{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
 .receipt-actions a,.receipt-actions button{border:1px solid #8a7967;border-radius:6px;padding:10px 14px;background:#fff;color:#29231d;font:600 13px Manrope,sans-serif;text-decoration:none;cursor:pointer}
@@ -35,6 +36,7 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 @media(max-width:520px){.receipt-page{padding:12px}.receipt{padding:22px 18px}.receipt-actions a,.receipt-actions button{padding:9px 10px;font-size:11px}}
 @media print{
 	@page{margin:4mm}
+	html,body{height:auto;overflow:visible}
 	body{min-height:0;background:#fff}
 	.receipt-page{width:72mm;max-width:none;margin:0;padding:0}
 	.receipt-actions,.receipt-status{display:none!important}
