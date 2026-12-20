@@ -278,6 +278,7 @@ class CajasService:
             conteo,
             data.base_deseada,
             data.cantidad_empleados,
+            data.empleados,
         )
         empleados = data.empleados[:data.cantidad_empleados]
         if empleados:

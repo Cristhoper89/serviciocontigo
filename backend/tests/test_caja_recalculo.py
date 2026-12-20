@@ -209,6 +209,29 @@ class FakeComprobanteSession:
 
 
 class RecalcularCajaTests(unittest.IsolatedAsyncioTestCase):
+    def test_pago_completo_suma_propina_y_sueldo(self):
+        conteo = {
+            "100000": 2,
+            "50000": 4,
+            "20000": 4,
+            "10000": 4,
+            "5000": 4,
+            "2000": 4,
+            "1000": 4,
+        }
+        empleados = [
+            {"nombre": "Uno", "sueldo": 63000},
+            {"nombre": "Dos", "sueldo": 63000},
+        ]
+
+        result = calcular_reparto_efectivo(
+            Decimal("48200"), conteo, 0, 2, empleados
+        )
+
+        self.assertEqual(result["propina_por_empleado"], 24000)
+        self.assertEqual(result["pagos_empleados"][0]["pago_completo"], 87000)
+        self.assertEqual(result["pagos_empleados"][0]["sueldo"], 63000)
+        self.assertEqual(result["pagos_empleados"][1]["pago_completo"], 87000)
     def test_base_prefiere_denominaciones_bajas_disponibles(self):
         conteo = {
             "100000": 3,

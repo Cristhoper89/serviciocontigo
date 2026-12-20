@@ -155,17 +155,27 @@ function cashSplitPlan(counts, baseWanted, employees) {
 	const targetShare = Math.floor(cashSplitTipsTotal / employees);
 	let perEmployee = Math.floor(Math.min(targetShare, Math.floor(totalCash / employees)) / 50) * 50;
 	let employeePayments = [];
+	const salaries = cashSplitEmployeesData.slice(0, employees).map(employee =>
+		Math.max(0, Math.floor(Number(employee?.sueldo) || 0))
+	);
 
 	while (perEmployee > 0) {
 		const trial = {...available};
 		const proposed = [];
 		for (let employee = 1; employee <= employees; employee += 1) {
-			const used = cashSplitTakeExactly(perEmployee, trial);
+			const payment = perEmployee + salaries[employee - 1];
+			const used = cashSplitTakeExactly(payment, trial);
 			if (used === null) break;
 			Object.entries(used).forEach(([denomination, count]) => {
 				trial[denomination] -= count;
 			});
-			proposed.push({employee, monto: perEmployee, denominaciones: used});
+			proposed.push({
+				employee,
+				monto: perEmployee,
+				sueldo: salaries[employee - 1],
+				pagoCompleto: payment,
+				denominaciones: used
+			});
 		}
 		if (proposed.length === employees) {
 			employeePayments = proposed;
@@ -175,11 +185,21 @@ function cashSplitPlan(counts, baseWanted, employees) {
 		perEmployee -= 50;
 	}
 	if (perEmployee === 0) {
-		employeePayments = Array.from({length: employees}, (_, index) => ({
-			employee: index + 1,
-			monto: 0,
-			denominaciones: {}
-		}));
+		const trial = {...available};
+		employeePayments = [];
+		for (let employee = 1; employee <= employees; employee += 1) {
+			const salary = salaries[employee - 1];
+			const used = salary > 0 ? cashSplitTakeExactly(salary, trial) : {};
+			if (used === null) {
+				employeePayments.push({employee, monto: 0, sueldo: salary, pagoCompleto: salary, denominaciones: {}});
+				continue;
+			}
+			Object.entries(used).forEach(([denomination, count]) => {
+				trial[denomination] -= count;
+			});
+			employeePayments.push({employee, monto: 0, sueldo: salary, pagoCompleto: salary, denominaciones: used});
+		}
+		Object.assign(available, trial);
 	}
 
 	const paidTips = perEmployee * employees;
@@ -269,7 +289,7 @@ function updateCashSplitPreview() {
 	document.getElementById("cashSplitOwner").textContent = cashSplitMoney(plan.ownerCash);
 	document.getElementById("cashSplitEmployeeDetails").innerHTML = plan.employeePayments.map(payment => `
 		<div class="cash-split-employee">
-			<span>${cashSplitEmployeesData[payment.employee - 1]?.nombre || `Empleado ${payment.employee}`}: ${cashSplitMoney(payment.monto)}<small>Sueldo: ${cashSplitMoney(cashSplitEmployeesData[payment.employee - 1]?.sueldo || 0)}</small></span>
+			<span>${cashSplitEmployeesData[payment.employee - 1]?.nombre || `Empleado ${payment.employee}`}<small>Propina: ${cashSplitMoney(payment.monto)} · Sueldo: ${cashSplitMoney(payment.sueldo)}</small><strong>Pago completo: ${cashSplitMoney(payment.pagoCompleto)}</strong></span>
 			<span>${cashSplitBreakdownText(payment.denominaciones)}</span>
 		</div>
 	`).join("");

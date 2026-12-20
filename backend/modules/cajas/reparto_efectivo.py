@@ -97,6 +97,7 @@ def calcular_reparto_efectivo(
     conteo: dict[str, int],
     base_deseada: int,
     cantidad_empleados: int,
+    empleados: list[dict] | None = None,
 ) -> dict:
     disponibles = {
         str(denominacion): int(conteo.get(str(denominacion), 0))
@@ -111,11 +112,19 @@ def calcular_reparto_efectivo(
     propina_por_empleado = min(objetivo_por_empleado, maximo_por_efectivo)
     propina_por_empleado = propina_por_empleado // 50 * 50
 
-    while propina_por_empleado > 0:
+    salarios = [
+        max(0, int((empleados[index] if empleados and index < len(empleados) else {}).get("sueldo") or 0))
+        for index in range(cantidad_empleados)
+    ]
+
+    reparto_completo = False
+    while propina_por_empleado >= 0:
         intento_disponibles = disponibles.copy()
         pagos_empleados = []
         for numero in range(1, cantidad_empleados + 1):
-            usado = _tomar_exactamente(propina_por_empleado, intento_disponibles)
+            indice = numero - 1
+            pago_completo = propina_por_empleado + salarios[indice]
+            usado = _tomar_exactamente(pago_completo, intento_disponibles)
             if usado is None:
                 break
             for denominacion, cantidad in usado.items():
@@ -123,18 +132,36 @@ def calcular_reparto_efectivo(
             pagos_empleados.append({
                 "empleado": numero,
                 "monto": propina_por_empleado,
+                "sueldo": salarios[indice],
+                "pago_completo": pago_completo,
                 "denominaciones": usado,
             })
         if len(pagos_empleados) == cantidad_empleados:
             disponibles = intento_disponibles
+            reparto_completo = True
+            break
+        if propina_por_empleado == 0 and not reparto_completo:
             break
         propina_por_empleado -= 50
 
     if propina_por_empleado == 0:
-        pagos_empleados = [
-            {"empleado": numero, "monto": 0, "denominaciones": {}}
-            for numero in range(1, cantidad_empleados + 1)
-        ]
+        pagos_empleados = []
+        intento_disponibles = disponibles.copy()
+        for numero in range(1, cantidad_empleados + 1):
+            indice = numero - 1
+            pago_completo = salarios[indice]
+            usado = _tomar_exactamente(pago_completo, intento_disponibles) if pago_completo > 0 else {}
+            if usado:
+                for denominacion, cantidad in usado.items():
+                    intento_disponibles[denominacion] -= cantidad
+            pagos_empleados.append({
+                "empleado": numero,
+                "monto": 0,
+                "sueldo": salarios[indice],
+                "pago_completo": pago_completo,
+                "denominaciones": usado or {},
+            })
+        disponibles = intento_disponibles
 
     propinas_repartidas = propina_por_empleado * cantidad_empleados
     propinas_sin_repartir = propinas - propinas_repartidas

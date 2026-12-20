@@ -44,6 +44,7 @@ body{min-height:100vh;overflow-x:hidden;background:#f0ede8;color:#29231d}
 .cash-split-breakdowns p,.cash-split-breakdowns small{color:#62584f;font-size:12px;overflow-wrap:anywhere}
 .cash-split-breakdowns small{display:block;margin-top:5px}
 .cash-split-employee{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dotted #ded7ce;font-size:12px}
+.cash-split-employee strong{display:block;margin-top:3px;color:#69421f}
 .cash-split-message{margin-top:14px;font-size:13px}
 .cash-split-message.success{color:#28703c}
 .cash-split-message.error{color:#a7352b}
